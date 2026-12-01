@@ -16,7 +16,7 @@ type Phase = 'loading' | 'menu' | 'playing';
  */
 export default function App() {
   const [phase, setPhase] = useState<Phase>('loading');
-  const [coastalEntry, setCoastalEntry] = useState(false);
+  const [startLocation, setStartLocation] = useState<'campaign' | 'ocean-drive' | 'north-harbor'>('campaign');
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('Starting up…');
   const [quality, setQuality] = useState<QualitySettings | null>(null);
@@ -65,8 +65,9 @@ export default function App() {
     };
   }, []);
 
-  const play = useCallback(() => { setCoastalEntry(false); setPhase('playing'); }, []);
-  const exploreCoast = useCallback(() => { setCoastalEntry(true); setPhase('playing'); }, []);
+  const play = useCallback(() => { setStartLocation('campaign'); setPhase('playing'); }, []);
+  const exploreCoast = useCallback(() => { setStartLocation('ocean-drive'); setPhase('playing'); }, []);
+  const exploreHarbor = useCallback(() => { setStartLocation('north-harbor'); setPhase('playing'); }, []);
   const toMenu = useCallback(() => setPhase('menu'), []);
   const changeSettings = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -101,6 +102,7 @@ export default function App() {
         onSettingsChange={changeSettings}
         onPlay={play}
         onExploreCoast={exploreCoast}
+        onExploreHarbor={exploreHarbor}
       />
     );
   }
@@ -108,7 +110,7 @@ export default function App() {
   return (
     <GameCanvas
       key="game"
-      startAtCoast={coastalEntry}
+      startLocation={startLocation}
       settings={settings}
       onSettingsChange={changeSettings}
       onExitToMenu={toMenu}

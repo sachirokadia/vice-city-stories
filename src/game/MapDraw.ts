@@ -3,15 +3,12 @@
  *
  * The minimap and the full-screen map draw the same city from the same
  * deterministic layout (`generateLayout`, the layout the engine builds
- * the 3D city from), on the same north-up coordinate system:
- * u = (x + CITY_HALF) / (2·CITY_HALF) · size, v = (z + CITY_HALF) /
- * (2·CITY_HALF) · size. North (−z) is up, west (−x) is left. Heading h
+ * the 3D city from), on the same north-up coordinate system.
+ * North (−z) is up, west (−x) is left. Heading h
  * has forward (sin h, cos h) in (x, z), so the up-pointing player
  * arrow is rotated by (π − h).
  *
- * Everything here is parameterised by canvas size: at 360 the output
- * is pixel-identical to the old minimap (radii, font and line widths
- * are defined at 360 and scaled by size / 360). The full map calls the
+ * The full map calls the
  * same functions with a larger canvas, so the two maps can never drift
  * apart geographically — a marker at world (22, 52) is at the same
  * relative spot on both.
@@ -24,17 +21,21 @@ import {
 } from './CityGenerator';
 import type { CityLayout } from './CityGenerator';
 import { coastalCollisionBoxes } from './CoastalDistrictLayout';
+import { HARBOR_BOUNDS, HARBOR_BUILDINGS, HARBOR_CONNECTOR, HARBOR_ENTRY, HARBOR_JOIN_Z, HARBOR_LAND, HARBOR_ROADS } from './HarborLayout';
+import type { GroundPoint } from './HarborLayout';
 
 /** Internal canvas resolution of the minimap (CSS scales it down). */
 export const MAP_SIZE_MINI = 360;
 /** Internal canvas resolution of the full-screen map. */
 export const MAP_SIZE_FULL = 760;
+const MAP_NORTH = HARBOR_BOUNDS.minZ - 9;
+const MAP_SPAN = CITY_HALF + 14 - MAP_NORTH;
 
 /** World → canvas px (north up) for a canvas of the given size. */
 export function worldToMap(x: number, z: number, size: number): { u: number; v: number } {
   return {
-    u: ((x + CITY_HALF) / (2 * CITY_HALF)) * size,
-    v: ((z + CITY_HALF) / (2 * CITY_HALF)) * size,
+    u: (x / MAP_SPAN + .5) * size,
+    v: ((z - MAP_NORTH) / MAP_SPAN) * size,
   };
 }
 
@@ -58,26 +59,34 @@ export function drawCityBase(
   ctx.fillStyle = 'rgba(16, 9, 34, 0.88)';
   ctx.fillRect(0, 0, size, size);
 
-  const pxPerUnit = size / (2 * CITY_HALF);
+  const pxPerUnit = size / MAP_SPAN;
   const roadW = ROAD_HALF * 2 * pxPerUnit;
+  const northEdge = worldToMap(0, HARBOR_JOIN_Z, size).v;
+  const southEdge = worldToMap(0, CITY_HALF, size).v;
+  const westEdge = worldToMap(-CITY_HALF, 0, size).u;
+  const eastRoadEdge = worldToMap(128, 0, size).u;
+  const waterEdge = worldToMap(layout.waterStartX - 8, 0, size).u;
+  const cityHeight = southEdge - northEdge;
 
   // --- Water (east of the ocean wall) + beach sand ---
-  const water = worldToMap(layout.waterStartX - 8, 0, size);
-  ctx.fillStyle = 'rgba(28, 84, 128, 0.9)';
-  ctx.fillRect(water.u, 0, size - water.u, size);
+  ctx.fillStyle = '#254c65';
+  ctx.fillRect(westEdge, 0, size - westEdge, northEdge);
+  ctx.fillRect(waterEdge, northEdge, size - waterEdge, cityHeight);
+  ctx.fillStyle = '#28283c';
+  ctx.fillRect(westEdge, northEdge, waterEdge - westEdge, cityHeight);
   const beach = worldToMap(layout.beachStartX, 0, size);
   ctx.fillStyle = 'rgba(214, 178, 120, 0.55)';
-  ctx.fillRect(beach.u, 0, water.u - beach.u, size);
+  ctx.fillRect(beach.u, northEdge, waterEdge - beach.u, cityHeight);
 
   // --- Roads: the real avenue / street grid ---
   ctx.fillStyle = 'rgba(255, 243, 226, 0.16)';
   for (const sx of layout.streetsX) {
     const { u } = worldToMap(sx, 0, size);
-    ctx.fillRect(u - roadW / 2, 0, roadW, size);
+    ctx.fillRect(u - roadW / 2, northEdge, roadW, cityHeight);
   }
   for (const sz of layout.streetsZ) {
     const { v } = worldToMap(0, sz, size);
-    ctx.fillRect(0, v - roadW / 2, size, roadW);
+    ctx.fillRect(westEdge, v - roadW / 2, eastRoadEdge - westEdge, roadW);
   }
 
   // --- City blocks (the real blocks the buildings sit on) ---
@@ -104,6 +113,49 @@ export function drawCityBase(
     const c = worldToMap(p.maxX, p.maxZ, size);
     ctx.fillRect(a.u, a.v, c.u - a.u, c.v - a.v);
   }
+
+  const trace = (points: readonly GroundPoint[]) => {
+    ctx.beginPath();
+    for (const [i, [x, z]] of points.entries()) {
+      const { u, v } = worldToMap(x, z, size);
+      if (i === 0) ctx.moveTo(u, v);
+      else ctx.lineTo(u, v);
+    }
+  };
+  trace(HARBOR_LAND);
+  ctx.closePath();
+  ctx.fillStyle = '#50504f';
+  ctx.fill();
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const { points, width, drivable } of HARBOR_ROADS) {
+    trace(points);
+    ctx.strokeStyle = drivable ? '#929695' : '#737875';
+    ctx.lineWidth = Math.max(1, width * pxPerUnit);
+    ctx.stroke();
+  }
+  trace(HARBOR_CONNECTOR);
+  ctx.strokeStyle = '#929695';
+  ctx.lineWidth = 8 * pxPerUnit;
+  ctx.stroke();
+  ctx.fillStyle = '#bbb3a2';
+  for (const { ring } of HARBOR_BUILDINGS) {
+    trace(ring);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const harbor = worldToMap(HARBOR_ENTRY.x, HARBOR_ENTRY.z, size);
+  ctx.fillStyle = '#81d3e5';
+  ctx.beginPath();
+  ctx.arc(harbor.u, harbor.v, 3.5 * k, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e1edf1';
+  ctx.font = `600 ${Math.round(9 * k)}px sans-serif`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText('North Harbor', harbor.u + 6 * k, harbor.v - 5 * k);
+  ctx.restore();
 
   // --- Landmarks: Beacon Tower (north), Garage, Sunset Mart ---
   const tower = worldToMap(layout.towerPos.x, layout.towerPos.z, size);

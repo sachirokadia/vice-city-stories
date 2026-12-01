@@ -7,6 +7,15 @@ then `node --expose-gc tools/world-v2/render-coastal-world-v2.mjs --city=overvie
 to recreate the aerial image. Replace `overview` with `downtown`, `market`,
 `residential`, `warehouses`, or `waterfront` for the district views.
 
+For North Harbor use `--city=harbor` or `--city=harbor-street`. The game
+ships `src/game/halifax-layout.json`, an ODbL 1.0 snapshot derived from
+OpenStreetMap contributors. The snapshot includes the source URL and is also
+downloadable in the game's full map. To regenerate it, download the API XML at
+that URL and run `python tools/world-v2/import-halifax.py path/to/halifax.osm`.
+The import projects coordinates into metres, crops the shoreline and roads,
+and estimates heights where the source has no height or floor count.
+[OpenStreetMap copyright and licence](https://www.openstreetmap.org/copyright)
+
 Run these commands from the repository root using Node.js 22 or later:
 
 ```sh

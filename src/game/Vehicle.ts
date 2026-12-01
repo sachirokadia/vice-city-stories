@@ -26,6 +26,8 @@ import { VEHICLE_SPECS, VELOCITY_GT_ID } from './VehicleCatalog';
 import type { EffectiveStats, VehicleUpgrades } from './GarageProgress';
 import { effectiveStats, emptyUpgrades } from './GarageProgress';
 import { installDetailedVehicle } from './DetailedVehicle';
+import { polygonPush } from './FootprintCollision';
+import { HARBOR_BOUNDS } from './HarborLayout';
 
 export type Gear = 'R' | 'N' | 'D';
 
@@ -574,6 +576,10 @@ export function createVehicle(
    * a reused vector, or null when clear. */
   const resolveCircle = (c: THREE.Vector3, buildings: BuildingBox[]): THREE.Vector3 | null => {
     for (const b of buildings) {
+      if (b.footprint) {
+        if (polygonPush(b, c.x, c.z, collisionRadius, pushVec)) return pushVec;
+        continue;
+      }
       const cx = THREE.MathUtils.clamp(c.x, b.minX, b.maxX);
       const cz = THREE.MathUtils.clamp(c.z, b.minZ, b.maxZ);
       const dx = c.x - cx;
@@ -662,7 +668,7 @@ export function createVehicle(
       }
       if (hit) speed *= 0.5;
       const clampedX = THREE.MathUtils.clamp(pos.x, -WORLD_BOUND, WORLD_BOUND);
-      const clampedZ = THREE.MathUtils.clamp(pos.z, -WORLD_BOUND, WORLD_BOUND);
+      const clampedZ = THREE.MathUtils.clamp(pos.z, HARBOR_BOUNDS.minZ + axleOffset + collisionRadius, WORLD_BOUND);
       if (clampedX !== pos.x || clampedZ !== pos.z) {
         pos.x = clampedX;
         pos.z = clampedZ;

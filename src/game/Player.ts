@@ -19,6 +19,8 @@ import { applyOutfit } from './Outfits';
 import type { OutfitDef } from './Outfits';
 import { DEFAULT_OUTFIT_ID } from './Outfits';
 import { installDetailedCharacter } from './DetailedCharacter';
+import { polygonPush } from './FootprintCollision';
+import { HARBOR_BOUNDS } from './HarborLayout';
 
 export interface PlayerHandle {
   visualReady: Promise<void>;
@@ -70,10 +72,15 @@ export function createPlayer(
   const ACCEL = 25; // units/second^2
   let surrendered = false;
   let downed = false;
+  const footprintPush = new THREE.Vector3();
 
   /** Push the position out of any building box it overlaps. */
   const resolveCollisions = (p: THREE.Vector3): void => {
     for (const b of buildings) {
+      if (b.footprint) {
+        if (polygonPush(b, p.x, p.z, PLAYER_RADIUS, footprintPush)) p.add(footprintPush);
+        continue;
+      }
       const cx = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
       const cz = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
       const dx = p.x - cx;
@@ -98,7 +105,7 @@ export function createPlayer(
       }
     }
     p.x = THREE.MathUtils.clamp(p.x, -WORLD_BOUND, WORLD_BOUND);
-    p.z = THREE.MathUtils.clamp(p.z, -WORLD_BOUND, WORLD_BOUND);
+    p.z = THREE.MathUtils.clamp(p.z, HARBOR_BOUNDS.minZ + PLAYER_RADIUS, WORLD_BOUND);
   };
 
   return {

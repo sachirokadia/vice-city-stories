@@ -3,9 +3,8 @@
  * layout (`generateLayout`, the same deterministic layout the engine builds
  * the 3D city from), with a live player arrow.
  *
- * Mapping (world → map, linear, no distortion): north (−z) is up, west
- * (−x) is left. u = (x + CITY_HALF) / (2·CITY_HALF) · S,
- * v = (z + CITY_HALF) / (2·CITY_HALF) · S. Heading h has forward
+ * MapDraw supplies the world projection. North (−z) is up, west
+ * (−x) is left. Heading h has forward
  * (sin h, cos h) in (x, z); on the map that is (sin h, cos h) in (u, v),
  * so the up-pointing arrow is rotated by (π − h).
  *

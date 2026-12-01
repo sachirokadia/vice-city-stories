@@ -51,7 +51,7 @@ import type { CollectibleState } from '../game/Collectibles';
 import type { SprintHudState } from '../game/Sprint';
 
 interface GameCanvasProps {
-  startAtCoast?: boolean;
+  startLocation?: 'campaign' | 'ocean-drive' | 'north-harbor';
   settings: GameSettings;
   onSettingsChange: (next: GameSettings) => void;
   onExitToMenu: () => void;
@@ -66,7 +66,7 @@ const IS_TOUCH =
  * this component only mounts the canvas, wires the engine's
  * lifecycle to React's, and renders the overlay UI.
  */
-export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, startAtCoast = false }: GameCanvasProps) {
+export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, startLocation = 'campaign' }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const [fps, setFps] = useState(0);
@@ -223,8 +223,9 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
       const activeEngine = engine;
       void activeEngine.waitForWorldAssets().then(status => {
         if (cancelled) return;
-        if (startAtCoast && status.failed) throw new Error('Some Ocean Drive models could not download. Please return to the menu and try again.');
-        if (startAtCoast) activeEngine.exploreOceanDrive();
+        if (startLocation === 'ocean-drive' && status.failed) throw new Error('Some Ocean Drive models could not download. Please return to the menu and try again.');
+        if (startLocation === 'ocean-drive') activeEngine.exploreOceanDrive();
+        else if (startLocation === 'north-harbor') activeEngine.exploreNorthHarbor();
         else activeEngine.restoreSavedStoryCheckpoint();
         activeEngine.start(); setStarted(true);
       }).catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Model loading failed.'); });

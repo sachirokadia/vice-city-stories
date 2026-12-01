@@ -14,6 +14,8 @@ import { buildWorld } from './World';
 import type { WorldHandle } from './World';
 import type { CoastalLoadStatus } from './CoastalDistrict';
 import { OCEAN_DRIVE_ENTRY, OCEAN_DRIVE_PARKING } from './CoastalDistrictLayout';
+import { HARBOR_ENTRY, HARBOR_PARKING } from './HarborLayout';
+import { polygonPush } from './FootprintCollision';
 import { createLighting } from './Lighting';
 import type { LightingHandle } from './Lighting';
 import { createPlayer } from './Player';
@@ -289,6 +291,7 @@ const _walkPos = new THREE.Vector3();
 const _chaseTarget = new THREE.Vector3();
 const _chasePos = new THREE.Vector3();
 const _camPos = new THREE.Vector3();
+const _cameraFootprintPush = new THREE.Vector3();
 const _camTarget = new THREE.Vector3();
 const _camForward = new THREE.Vector3();
 
@@ -810,17 +813,24 @@ export class GameEngine {
 
   /** A free-roam entry point; does not overwrite saved story checkpoints. */
   exploreOceanDrive(): void {
+    this.spawnExplore(OCEAN_DRIVE_ENTRY, OCEAN_DRIVE_PARKING, Math.PI / 2);
+  }
+
+  exploreNorthHarbor(): void {
+    this.spawnExplore(HARBOR_ENTRY, HARBOR_PARKING, 0);
+  }
+
+  private spawnExplore(entry: { x: number; z: number }, parking: { x: number; z: number; heading: number }, yaw: number): void {
     if (this.disposed) return;
-    this.teleportToCheckpoint({ playerPos: OCEAN_DRIVE_ENTRY, vehiclePos: null, driving: false, heading: Math.PI / 2 });
-    this.player.mesh.rotation.y = -Math.PI / 2;
+    this.teleportToCheckpoint({ playerPos: entry, vehiclePos: null, driving: false, heading: yaw });
+    this.player.mesh.rotation.y = yaw + Math.PI;
     this.player.mesh.visible = true;
-    this.vehicle.position.set(OCEAN_DRIVE_PARKING.x, 0, OCEAN_DRIVE_PARKING.z);
+    this.vehicle.position.set(parking.x, 0, parking.z);
     this.vehicle.group.position.copy(this.vehicle.position);
-    this.vehicle.heading = OCEAN_DRIVE_PARKING.heading;
+    this.vehicle.heading = parking.heading;
     this.vehicle.group.rotation.y = this.vehicle.heading;
     this.vehicle.stop(); this.prevPlayerPos.copy(this.player.position);
     this.lastShadowAnchor.copy(this.player.position);
-    this.camera.position.set(this.player.position.x + 7, 3.3, this.player.position.z + 4);
     this.updateCamera(1); this.renderer.shadowMap.needsUpdate = true;
     this.reportDriveHud();
   }
@@ -2714,7 +2724,9 @@ export class GameEngine {
   private avoidCameraClipping(pos: THREE.Vector3, anchor: THREE.Vector3): void {
     const inside = (p: THREE.Vector3): boolean =>
       this.worldHandle.buildings.some(
-        (b) => p.x > b.minX - 0.6 && p.x < b.maxX + 0.6 && p.z > b.minZ - 0.6 && p.z < b.maxZ + 0.6,
+        (b) => b.footprint
+          ? polygonPush(b, p.x, p.z, .6, _cameraFootprintPush)
+          : p.x > b.minX - 0.6 && p.x < b.maxX + 0.6 && p.z > b.minZ - 0.6 && p.z < b.maxZ + 0.6,
       );
     for (let i = 0; i < 6 && inside(pos); i++) {
       pos.lerp(anchor, 0.25);

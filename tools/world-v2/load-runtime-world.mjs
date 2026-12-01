@@ -20,11 +20,15 @@ export async function loadGameModule(name) {
       /(from\s*['"])(\.\/[^'"]+)(['"])/g,
       (_, prefix, specifier, suffix) => {
         imports.push(specifier.slice(2));
+        if (specifier.endsWith('.json')) return prefix + specifier + suffix;
         return prefix + specifier + '.mjs' + suffix;
       },
     );
     await fs.writeFile(path.join(cache, module + '.mjs'), code);
-    for (const dependency of imports) await compile(dependency);
+    for (const dependency of imports) {
+      if (dependency.endsWith('.json')) await fs.copyFile(path.join(source, dependency), path.join(cache, dependency));
+      else await compile(dependency);
+    }
   }
   await fs.mkdir(cache, { recursive: true });
   await compile(name);

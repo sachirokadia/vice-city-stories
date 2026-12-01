@@ -15,9 +15,14 @@ async function compile(name){
  const code=await fs.readFile(path.join(source,name+'.ts'),'utf8');
  let result=stripTypeScriptTypes(code,{mode:'transform',sourceUrl:name+'.ts'});
  const dependencies=[];
- result=result.replace(/(from\s*['"])(\.\/[^'"]+)(['"])/g,(full,prefix,target,suffix)=>{dependencies.push(target.slice(2));return prefix+target+'.mjs'+suffix;});
+ result=result.replace(/(from\s*['"])(\.\/[^'"]+)(['"])/g,(full,prefix,target,suffix)=>{
+  dependencies.push(target.slice(2));return prefix+target+(target.endsWith('.json')?'':'.mjs')+suffix;
+ });
  await fs.writeFile(path.join(compiled,name+'.mjs'),result);
- for(const dependency of dependencies)await compile(dependency);
+ for(const dependency of dependencies){
+  if(dependency.endsWith('.json'))await fs.copyFile(path.join(source,dependency),path.join(compiled,dependency));
+  else await compile(dependency);
+ }
 }
 for(const name of['Vehicle','Police','DetailedPolice','Input','Player','CinematicStaging','Outfits'])await compile(name);
 globalThis.self=globalThis;globalThis.ProgressEvent=class{constructor(type,props){Object.assign(this,props)}};

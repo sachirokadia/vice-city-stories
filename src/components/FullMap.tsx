@@ -25,6 +25,8 @@ import { RANGE_RACK } from '../game/Range';
 import { SPRINT_START } from '../game/Sprint';
 import { MISSION_DEFS } from '../game/MissionDefinitions';
 import { STORY_MISSIONS } from '../game/StoryDefinitions';
+import { HARBOR_ENTRY } from '../game/HarborLayout';
+import harborDataUrl from '../game/halifax-layout.json?url';
 import {
   MAP_SIZE_FULL,
   drawCityBase,
@@ -42,6 +44,7 @@ const ZOOM_STEP = 0.04;
 
 type LocationKind =
   | 'tower'
+  | 'harbor'
   | 'garage'
   | 'store'
   | 'range'
@@ -65,6 +68,7 @@ interface MapLocation {
 
 const KIND_DOT: Record<LocationKind, string> = {
   tower: 'legend-dot--tower',
+  harbor: 'legend-dot--store',
   garage: 'legend-dot--garage',
   store: 'legend-dot--store',
   range: 'legend-dot--range',
@@ -94,6 +98,13 @@ export default function FullMap({ engineRef, onBack }: FullMapProps) {
   const locations = useMemo<MapLocation[]>(() => {
     const engine = engineRef.current;
     const list: MapLocation[] = [
+      {
+        id: 'north-harbor',
+        name: 'North Harbor',
+        kind: 'harbor',
+        ...HARBOR_ENTRY,
+        detail: 'Follow Ocean Drive north to reach the harbor district. Its streets and waterfront come from Halifax.',
+      },
       {
         id: 'tower',
         name: 'Beacon Tower',
@@ -414,7 +425,8 @@ export default function FullMap({ engineRef, onBack }: FullMapProps) {
 
         <p className="screen-footer">
           <span>DRAG TO PAN · TAP A MARKER FOR DETAILS</span>
-          <span>THE MAP IS THE REAL CITY — SAME STREETS AS THE MINIMAP</span>
+          <span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+            {' · '}<a href={harborDataUrl} download="halifax-layout.json">Harbor map data</a></span>
         </p>
       </div>
     </div>

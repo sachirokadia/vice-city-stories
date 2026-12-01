@@ -14,9 +14,18 @@ npm run build      # production build (tsc + vite)
 npm run preview    # serve the production build → http://localhost:4173
 ```
 
+## North Harbor
+
+Choose **Explore North Harbor** or drive north on Ocean Drive. The new district
+uses a bundled OpenStreetMap extract of the Halifax waterfront, scaled to fit
+the city. It adds 33 buildings and 74 mapped road and path segments. The full
+map draws the new streets and provides the data download and attribution.
+[Map preview](/world-v2/city.html#north-harbor) ·
+[OpenStreetMap copyright and licence](https://www.openstreetmap.org/copyright)
+
 ## Detailed world and vehicle fleet (26 November 2026)
 
-The playable city now has 94 buildings across 30 blocks, with glazed office
+The original city has 94 buildings across 30 blocks, with glazed office
 towers, awnings and storefronts, pitched-roof homes, warehouse loading bays,
 park paths and a continuous waterfront. **Play** opens the normal campaign.
 Visit `/world-v2/city.html` for the full map and district views. Every graphics

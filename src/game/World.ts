@@ -26,9 +26,13 @@ import { buildShop } from './Shop';
 import { GeometryBatch, composeMatrix } from './Merge';
 import { coastalCollisionBoxes } from './CoastalDistrictLayout';
 import { installCoastalDistrict } from './CoastalDistrict';
+import { buildHarbor } from './HarborDistrict';
+import { HARBOR_JOIN_Z } from './HarborLayout';
+import type { GroundPoint } from './HarborLayout';
 import type { CoastalLoadStatus } from './CoastalDistrict';
 
 export interface BuildingBox {
+  footprint?: readonly GroundPoint[];
   minX: number;
   maxX: number;
   minZ: number;
@@ -99,11 +103,12 @@ export function buildWorld(scene: THREE.Scene, quality: QualitySettings, onAsset
   // ---- Base ground (under everything) ----
   const groundTex = makeGroundTexture(track);
   const ground = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(CITY_HALF + 20 + layout.waterStartX - 8, CITY_HALF * 2 + 40)),
+    track(new THREE.PlaneGeometry(CITY_HALF + 20 + layout.waterStartX - 8, CITY_HALF + 20 - HARBOR_JOIN_Z)),
     track(new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, metalness: 0 })),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.x = (layout.waterStartX - 8 - CITY_HALF - 20) / 2;
+  ground.position.z = (CITY_HALF + 20 + HARBOR_JOIN_Z) / 2;
   ground.receiveShadow = true;
   ground.name = 'ground';
   group.add(ground);
@@ -135,6 +140,7 @@ export function buildWorld(scene: THREE.Scene, quality: QualitySettings, onAsset
   // ---- The city itself, from the Phase 2 modules ----
   const buildings = buildCityArchitecture(group, layout, quality, track);
   buildings.push(...coastalCollisionBoxes());
+  buildings.push(...buildHarbor(group, quality, track));
   const coastalDistrict = installCoastalDistrict(group, quality, onAssets);
   const roads = buildRoads(group, layout, quality, track);
   buildVegetation(group, layout, quality, track);
@@ -172,7 +178,7 @@ export function buildWorld(scene: THREE.Scene, quality: QualitySettings, onAsset
   buildings.push({
     minX: layout.waterStartX - 8,
     maxX: layout.waterStartX + 240,
-    minZ: -CITY_HALF - 40,
+    minZ: HARBOR_JOIN_Z,
     maxZ: CITY_HALF + 40,
     maxY: 30,
   });

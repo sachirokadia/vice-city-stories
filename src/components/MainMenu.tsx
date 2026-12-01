@@ -28,6 +28,7 @@ interface MainMenuProps {
   onSettingsChange: (next: GameSettings) => void;
   onPlay: () => void;
   onExploreCoast: () => void;
+  onExploreHarbor: () => void;
 }
 
 type MenuPanel = 'none' | 'settings' | 'about' | 'missions' | 'story';
@@ -41,7 +42,7 @@ type MenuPanel = 'none' | 'settings' | 'about' | 'missions' | 'story';
  * game's description. Progress, cash and chapter are read live
  * from the same saves the game itself uses.
  */
-export default function MainMenu({ quality, settings, onSettingsChange, onPlay, onExploreCoast }: MainMenuProps) {
+export default function MainMenu({ quality, settings, onSettingsChange, onPlay, onExploreCoast, onExploreHarbor }: MainMenuProps) {
   const [panel, setPanel] = useState<MenuPanel>('none');
   const [board, setBoard] = useState<MissionBoardState | null>(null);
   const [storyBoard, setStoryBoard] = useState<StoryBoardState | null>(null);
@@ -174,6 +175,10 @@ export default function MainMenu({ quality, settings, onSettingsChange, onPlay, 
             onClick={onExploreCoast} className="menu-nav-button">
             Explore Ocean Drive
           </VcButton>
+          <VcButton variant="secondary" size="md" icon="play" trailingIcon="chevron-right"
+            onClick={onExploreHarbor} className="menu-nav-button">
+            Explore North Harbor
+          </VcButton>
           <VcButton
             variant="secondary"
             size="md"
@@ -243,7 +248,9 @@ export default function MainMenu({ quality, settings, onSettingsChange, onPlay, 
       </div>
 
       <p className="menu-footer">
-        An original game. Not affiliated with any existing game.
+        North Harbor map data · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+          © OpenStreetMap contributors
+        </a>
       </p>
 
       {panel === 'settings' && (
