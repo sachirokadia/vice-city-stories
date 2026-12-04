@@ -1,11 +1,22 @@
-# Vice City Stories — Phase 1
+# Harbor Ledger
 
-A browser-based 3D open-world action game — foundation build.
-React + TypeScript + Vite + Three.js (direct, no React Three Fiber).
-**No physics engine in Phase 1** — movement is kinematic with simple
-building collision; a real physics engine arrives in a later phase.
+Harbor Ledger is a single-player open-world game starring courier Mira Reyes.
+Start the campaign from the title screen and follow the teal objectives.
+The campaign advances through ten missions and saves completed missions and
+checkpoints in your browser. Your final choice determines the ending, and
+the city stays open for free roam afterward.
+
+Open **Properties** in the city to visit Marina House and claim its deed. The
+first roof terrace is included. Rent accrues every full minute, including
+while away. Collect it at the address to finance a rooftop studio or buy
+one of the other three buildings on Ocean Drive. Deeds and construction
+are saved with the same cash balance used by missions and the garage.
 
 ## Run it
+
+On Windows, double-click **Play Harbor Ledger.cmd** to open the game. The
+launcher uses the same local address each time so your saved deeds and
+mission progress are available in the same browser.
 
 ```bash
 npm install
@@ -16,12 +27,22 @@ npm run preview    # serve the production build → http://localhost:4173
 
 ## North Harbor
 
-Choose **Explore North Harbor** or drive north on Ocean Drive. The new district
-uses a bundled OpenStreetMap extract of the Halifax waterfront, scaled to fit
-the city. It adds 33 buildings and 74 mapped road and path segments. The full
-map draws the new streets and provides the data download and attribution.
+Drive north on Ocean Drive to reach North Harbor. The campaign visits the
+district during Dead Drop. Its 33 buildings and 74 mapped road and path
+segments follow a bundled OpenStreetMap extract of the Halifax waterfront,
+scaled to fit the city.
 [Map preview](/world-v2/city.html#north-harbor) ·
 [OpenStreetMap copyright and licence](https://www.openstreetmap.org/copyright)
+
+## Graphics
+
+High and Ultra add surface relief and roughness variation to textured roads
+and facades, finer vegetation, and detailed North Harbor glazing. Shadows
+follow the player as they move between districts. The photographed sky
+provides a common reflection source for the water, glass and cars.
+[Daylight previews](/world-v2/city.html#daylight)
+
+## Earlier development notes
 
 ## Detailed world and vehicle fleet (26 November 2026)
 

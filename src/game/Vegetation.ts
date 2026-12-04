@@ -10,30 +10,88 @@ import { CITY_HALF, mulberry32 } from './CityGenerator';
 import type { Track } from './Buildings';
 import { GeometryBatch, composeMatrix } from './Merge';
 
-function palmCrown(size: number, leaves: number): THREE.BufferGeometry {
+function palmCrown(size: number, leaves: number, leaflets: number): THREE.BufferGeometry {
   const vertices: number[] = [];
   const indices: number[] = [];
+  const colors: number[] = [];
+  const light = new THREE.Color();
   for (let leaf = 0; leaf < leaves; leaf++) {
     const angle = leaf * 2.39996;
+    const u = Math.cos(angle);
+    const v = Math.sin(angle);
     const reach = size * (.78 + (leaf % 4) * .075);
-    const rise = .45 + (leaf % 3) * .14;
+    const rise = .44 + (leaf % 4) * .16;
+    const arcY = (t: number) => rise * Math.sin(t * Math.PI) - .86 * t * t;
+    const point = (t: number, side: number, lift: number, luminance: number) => {
+      vertices.push(u * reach * t - v * side, arcY(Math.min(1, t)) + lift, v * reach * t + u * side);
+      light.setRGB(.12, .235, .071).multiplyScalar(luminance);
+      colors.push(light.r, light.g, light.b);
+    };
     const start = vertices.length / 3;
     for (let step = 0; step <= 8; step++) {
       const t = step / 8;
-      const r = reach * t;
-      const y = rise * Math.sin(t * Math.PI) - .72 * t * t;
-      const width = .26 * Math.sin(Math.PI * t ** .75) + .006;
+      const width = leaflets ? .018 * (1 - t) + .003 : .23 * Math.sin(Math.PI * t ** .75) + .006;
       for (const side of [-1, 0, 1]) {
-        vertices.push(Math.cos(angle) * r - Math.sin(angle) * side * width,
-          y - Math.abs(side) * width * .55, Math.sin(angle) * r + Math.cos(angle) * side * width);
+        point(t, side * width, -Math.abs(side) * width * .45, side === 0 ? 1.1 : .85);
       }
       if (step === 0) continue;
       const i = start + (step - 1) * 3;
       indices.push(i, i + 1, i + 3, i + 1, i + 4, i + 3, i + 1, i + 2, i + 4, i + 2, i + 5, i + 4);
     }
+    for (let row = 0; row < leaflets; row++) {
+      const t = .12 + .8 * row / leaflets;
+      const span = reach * .20 * Math.sin(Math.PI * t ** .78);
+      for (const side of [-1, 1]) {
+        const first = vertices.length / 3;
+        const curve = .075 * Math.sin(row + leaf * 2.3);
+        const width = t < .72 ? .026 : .018;
+        const tint = .78 + .34 * (.5 + .5 * Math.sin(row * 1.7 + leaf));
+        point(t, 0, 0, tint * .84);
+        point(t + .040, span * side * .46, -span * .11, tint);
+        point(t + .055 + width, span * side * .4, -span * .21, tint * .78);
+        point(t + .093 + curve * .22, span * side, -span * .43, tint * 1.08);
+        indices.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+      }
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function duneGrass(): THREE.BufferGeometry {
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  const colors: number[] = [];
+  const rand = mulberry32(569);
+  const root = new THREE.Color('#5e6635');
+  const tip = new THREE.Color('#c5b477');
+  for (let blade = 0; blade < 25; blade++) {
+    const angle = blade * 2.39996;
+    const x = Math.cos(angle);
+    const z = Math.sin(angle);
+    const height = .16 + rand() * .37;
+    const spread = .12 + rand() * .27;
+    const base = vertices.length / 3;
+    for (let step = 0; step <= 3; step++) {
+      const t = step / 3;
+      const reach = spread * (.26 + t * t);
+      const width = .018 * (1 - .98 * t);
+      const color = root.clone().lerp(tip, t * (.68 + rand() * .3));
+      vertices.push(x * reach - z * width, t * height, z * reach + x * width);
+      vertices.push(x * reach + z * width, t * height, z * reach - x * width);
+      colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+      if (!step) continue;
+      const i = base + (step - 1) * 2;
+      indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
@@ -46,6 +104,10 @@ export function buildVegetation(
   track: Track,
 ): void {
   const rand = mulberry32(777);
+  const fineLeaves = quality.tier === 'high' || quality.tier === 'ultra' ? 15 : quality.tier === 'medium' ? 8 : 0;
+  const frondMaterial = track(new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: .84, side: THREE.DoubleSide,
+  }));
   const dummy = new THREE.Object3D();
   const setInst = (inst: THREE.InstancedMesh, xf: THREE.Matrix4[]) => {
     xf.forEach((m, i) => inst.setMatrixAt(i, m));
@@ -105,30 +167,28 @@ export function buildVegetation(
   };
 
   if (palmXf.length > 0) {
-    const trunkGeo = track(new THREE.CylinderGeometry(0.16, 0.24, 4.6, 6));
+    const trunkGeo = track(new THREE.CylinderGeometry(0.16, 0.24, 4.6, fineLeaves ? 11 : 7));
     const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x8a6f4d, roughness: 0.9 }));
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, palmXf.length);
     palmXf.forEach((m, i) => trunks.setMatrixAt(i, up(m, 2.3)));
     trunks.castShadow = true;
     group.add(trunks);
-    const leafGeo = track(palmCrown(2.5, quality.tier === 'low' ? 8 : 13));
-    const leafMat = track(new THREE.MeshStandardMaterial({ color: 0x416134, roughness: 0.85, side: THREE.DoubleSide }));
-    const leaves = new THREE.InstancedMesh(leafGeo, leafMat, palmXf.length);
+    const leafGeo = track(palmCrown(2.5, fineLeaves ? 15 : 8, fineLeaves));
+    const leaves = new THREE.InstancedMesh(leafGeo, frondMaterial, palmXf.length);
     palmXf.forEach((m, i) => leaves.setMatrixAt(i, leafUp(m, 4.57)));
     leaves.castShadow = true;
     group.add(leaves);
   }
   if (shortPalmBase.length > 0) {
     // Short bushy palms: squatter trunk, wider crown.
-    const trunkGeo = track(new THREE.CylinderGeometry(0.14, 0.22, 3.0, 6));
+    const trunkGeo = track(new THREE.CylinderGeometry(0.14, 0.22, 3.0, fineLeaves ? 11 : 7));
     const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x7d6244, roughness: 0.9 }));
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, shortPalmBase.length);
     shortPalmBase.forEach((m, i) => trunks.setMatrixAt(i, up(m, 1.5)));
     trunks.castShadow = true;
     group.add(trunks);
-    const leafGeo = track(palmCrown(2.3, quality.tier === 'low' ? 8 : 13));
-    const leafMat = track(new THREE.MeshStandardMaterial({ color: 0x4b703c, roughness: 0.85, side: THREE.DoubleSide }));
-    const leaves = new THREE.InstancedMesh(leafGeo, leafMat, shortPalmBase.length);
+    const leafGeo = track(palmCrown(2.3, fineLeaves ? 16 : 8, fineLeaves));
+    const leaves = new THREE.InstancedMesh(leafGeo, frondMaterial, shortPalmBase.length);
     shortPalmBase.forEach((m, i) => leaves.setMatrixAt(i, leafUp(m, 2.98)));
     leaves.castShadow = true;
     group.add(leaves);
@@ -152,8 +212,8 @@ export function buildVegetation(
   }
   if (shrubXf.length > 0) {
     const shrubs = new THREE.InstancedMesh(
-      track(new THREE.IcosahedronGeometry(0.9, 0)),
-      track(new THREE.MeshStandardMaterial({ color: 0x46a04e, roughness: 0.95 })),
+      track(new THREE.IcosahedronGeometry(0.9, 2)),
+      track(new THREE.MeshStandardMaterial({ color: 0x4b6439, roughness: 0.95 })),
       shrubXf.length,
     );
     setInst(shrubs, shrubXf);
@@ -166,7 +226,7 @@ export function buildVegetation(
   for (let i = 0; i < 90; i++) {
     const x = layout.beachStartX + 2 + duneRand() * 48;
     const z = -CITY_HALF + 12 + duneRand() * (CITY_HALF * 2 - 24);
-    dummy.position.set(x, 0.5, z);
+    dummy.position.set(x, .01, z);
     dummy.rotation.set((duneRand() - 0.5) * 0.5, duneRand() * Math.PI, (duneRand() - 0.5) * 0.5);
     dummy.scale.set(0.7 + duneRand() * 0.9, 0.8 + duneRand() * 0.9, 0.7 + duneRand() * 0.9);
     dummy.updateMatrix();
@@ -174,8 +234,8 @@ export function buildVegetation(
   }
   if (grassXf.length > 0) {
     const tufts = new THREE.InstancedMesh(
-      track(new THREE.ConeGeometry(0.55, 1.1, 5)),
-      track(new THREE.MeshStandardMaterial({ color: 0x9aa860, roughness: 1 })),
+      track(duneGrass()),
+      track(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 })),
       grassXf.length,
     );
     setInst(tufts, grassXf);
@@ -260,7 +320,7 @@ export function buildVegetation(
   const umbrellaCount = quality.tier === 'low' ? 8 : 16;
   const poleXf: THREE.Matrix4[] = [];
   const canopyXf: THREE.Matrix4[] = [];
-  const colors = [0xff6b6b, 0x35c4ff, 0xffd166, 0xff6ec7, 0x2ec4b6];
+  const colors = [0xab5f4f, 0x507e8d, 0xdebc7e, 0xd99784, 0x758b6d];
   for (let i = 0; i < umbrellaCount; i++) {
     const x = layout.beachStartX + 6 + rand() * 42;
     const z = -CITY_HALF + 20 + rand() * (CITY_HALF * 2 - 40);
@@ -269,7 +329,7 @@ export function buildVegetation(
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     poleXf.push(dummy.matrix.clone());
-    dummy.position.set(x, 2.4, z);
+    dummy.position.set(x, 2.06, z);
     dummy.updateMatrix();
     canopyXf.push(dummy.matrix.clone());
   }
@@ -281,8 +341,11 @@ export function buildVegetation(
     );
     setInst(poles, poleXf);
     const canopies = new THREE.InstancedMesh(
-      track(new THREE.ConeGeometry(2.2, 0.9, 10)),
-      track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })),
+      track(new THREE.LatheGeometry([
+        new THREE.Vector2(0, .68), new THREE.Vector2(.48, .63), new THREE.Vector2(1.2, .47),
+        new THREE.Vector2(1.78, .21), new THREE.Vector2(1.86, .06), new THREE.Vector2(1.86, -.04),
+      ], 32)),
+      track(new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.88 })),
       canopyXf.length,
     );
     canopyXf.forEach((m, i) => {

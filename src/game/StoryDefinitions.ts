@@ -26,6 +26,7 @@
  * missions are untouched.
  */
 import type { StoryChapterDef, StoryMissionDef } from './StoryTypes';
+import { HARBOR_ENTRY } from './HarborLayout';
 
 /** Chapter 1, mission 1: a delivery run to Beacon Tower. */
 export const FIRST_LIGHT: StoryMissionDef = {
@@ -61,7 +62,7 @@ export const FIRST_LIGHT: StoryMissionDef = {
     {
       id: 'enter-gt',
       type: 'enterVehicle',
-      text: 'Get in the Velocity GT',
+      text: 'Get in your car',
       target: { x: 0, z: -2 },
       radius: 3.6,
     },
@@ -251,7 +252,7 @@ export const CHAPTER_1: StoryChapterDef = {
 // Chapter 2 — Two Crews, One City (9E)
 //
 // The ledger exists. Two crews want it for opposite reasons, and
-// Kai is now the person both of them have seen. New places are
+// Mira is now the person both of them have seen. New places are
 // all existing city locations: the north avenue (Vic's tail), the
 // mid-beach beacon (the defense), the South Docks (Rook's fight),
 // the beach hideout (Dana's escape).
@@ -455,7 +456,7 @@ export const DOCKSIDE_TROUBLE_STORY: StoryMissionDef = {
 
 /**
  * Chapter 2, mission 4: the escape. Dana drives the lesson —
- * brake later, turn earlier, don't look back — and tells Kai
+ * brake later, turn earlier, don't look back — and tells Mira
  * the truth about Vera. Level 3 heat (45) from the start.
  */
 export const LONG_WAY_OUT: StoryMissionDef = {
@@ -514,7 +515,7 @@ export const CHAPTER_2: StoryChapterDef = {
   id: 'chapter-2',
   title: 'Two Crews, One City',
   description:
-    'The ledger exists, and two crews want it. Kai is the person both of them have seen.',
+    'The ledger exists, and two crews want it. Mira is the person both of them have seen.',
   missions: [TAIL_SPIN, HOLD_THE_LINE_STORY, DOCKSIDE_TROUBLE_STORY, LONG_WAY_OUT],
 };
 
@@ -587,8 +588,8 @@ export const DEAD_DROP: StoryMissionDef = {
     {
       id: 'drop-tower',
       type: 'collect',
-      text: 'Search Beacon Tower for a dead drop',
-      target: { x: 0, z: -165 },
+      text: 'Search the North Harbor waterfront for a dead drop',
+      target: HARBOR_ENTRY,
       radius: 8,
       flashText: 'DEAD DROP FOUND — 3 of 3',
       distanceGatedByFlag: 'refused-rook',
@@ -701,7 +702,7 @@ export const CRANES_NEST: StoryMissionDef = {
 export const SUNSET_RUN: StoryMissionDef = {
   id: 'story-sunset-run',
   chapterId: 'chapter-3',
-  title: 'SUNSET RUN',
+  title: 'THE LAST RUN',
   description: 'The ledger goes to Beacon Tower. So does Silas Crane.',
   giver: 'Mara Voss',
   unlockAfter: 'story-cranes-nest',
@@ -730,7 +731,7 @@ export const SUNSET_RUN: StoryMissionDef = {
       dialogueId: 'mara-sunset-run',
       cinematicId: 'cine-sunset-run',
       accept: true,
-      line: 'Tower. Sunset. Bring the ledger — and don\u2019t stop.',
+      line: 'Get to the tower. Bring the ledger — and don\u2019t stop.',
     },
     {
       id: 'enter-rs',

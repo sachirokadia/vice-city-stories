@@ -110,18 +110,25 @@ assert.deepEqual(warnings,[],'No detailed asset load may fall back during this t
   assert(Math.abs(bounds.min.y) < .01, `${id} must stand on the ground, got ${bounds.min.y} m`);
  };
  const scene=new T.Scene(),player=createPlayer(scene,new T.Vector3(68,0,31),[]);await player.visualReady;
- const model=player.mesh.getObjectByName('detailed-actor-kai');assert(model,'The playable Kai model must load');
- checkStandingBounds(model, 'Playable Kai', 1.85);
+ const model=player.mesh.getObjectByName('detailed-actor-mira');assert(model,'The playable Mira model must load');
+ checkStandingBounds(model, 'Playable Mira', 1.72);
  const leg=model.getObjectByName(T.PropertyBinding.sanitizeNodeName('upperleg01.L')),initial=leg.quaternion.clone(),input=createInputState();input.moveY=1;
  for(let i=0;i<25;i++)player.update(1/30,0,input);assert(player.position.z<30);assert(leg.quaternion.angleTo(initial)>.01,'Delivered skeleton must follow the gait');
  scene.updateMatrixWorld(true);
  const walkingBounds = new T.Box3().setFromObject(model, true);
- assert(walkingBounds.max.y < 2 && walkingBounds.min.y > -.2, 'The walking model must stay human-sized and near the street');
+ assert(walkingBounds.max.y < 1.9 && walkingBounds.min.y > -.2, 'The walking model must stay human-sized and near the street');
  player.setSurrendered(true);player.update(.5,0,input);player.setSurrendered(false);
- player.applyOutfit(OUTFIT_DEFS[1]);assert.equal(model.visible,false);player.applyOutfit(OUTFIT_DEFS[0]);assert.equal(model.visible,true);
- const staged=createStagedActor(scene,'kai',[1,0],0);await staged.visualReady;
+ const jacket=model.getObjectByName('Tailored_Jacket').material;
+ const originalJacket=jacket.color.getHex();
+ const staged=createStagedActor(scene,'mira',[1,0],0);await staged.visualReady;
+ player.applyOutfit(OUTFIT_DEFS[1]);
+ assert.equal(model.visible,true);
+ assert.equal(jacket.color.getHex(),OUTFIT_DEFS[1].jacket);
+ assert.equal(staged.group.getObjectByName('Tailored_Jacket').material.color.getHex(), originalJacket);
+ player.applyOutfit(OUTFIT_DEFS[0]);
+ assert.equal(jacket.color.getHex(), originalJacket);
  assert.notEqual(staged.group.getObjectByName(T.PropertyBinding.sanitizeNodeName('upperleg01.L')),leg,'Concurrent actors need independent bones');
- checkStandingBounds(staged.group.getObjectByName('detailed-actor-kai'), 'Staged Kai', 1.85);
+ checkStandingBounds(staged.group.getObjectByName('detailed-actor-mira'), 'Staged Mira', 1.72);
  staged.dispose();player.update(1/30,0,input);player.dispose();assert.equal(scene.children.length,0);
  for(const [id, scale] of [['june', .96], ['lena', .97]]){
   const actor=createStagedActor(scene,id,[12,17],.7);await actor.visualReady;
@@ -129,7 +136,7 @@ assert.deepEqual(warnings,[],'No detailed asset load may fall back during this t
   checkStandingBounds(detailed, id, 1.85 * scale);
   actor.update(1/30);actor.dispose();assert.equal(scene.children.length,0);globalThis.gc?.();
  }
- results.push({check:'playable-and-story-character-rigs',kaiGait:true,outfitFallback:true,independentSkeletons:true,june:true,lena:true,humanScaleAndGrounding:true,cleanup:true});
+ results.push({check:'playable-and-story-character-rigs',miraGait:true,detailedOutfits:true,independentSkeletons:true,june:true,lena:true,humanScaleAndGrounding:true,cleanup:true});
 }
 assert.deepEqual(warnings,[],'No character import may fall back during this test');
 console.warn=originalWarn;globalThis.fetch=originalFetch;

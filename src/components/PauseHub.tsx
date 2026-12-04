@@ -42,7 +42,7 @@ export default function PauseHub({
     { label: 'Map', icon: 'map', onClick: onMap },
     { label: 'Statistics', icon: 'gauge', onClick: onStats },
     { label: 'Missions', icon: 'missions', onClick: onMissions },
-    { label: 'Story', icon: 'story', onClick: onStory },
+    { label: 'Campaign', icon: 'story', onClick: onStory },
     { label: 'Garage', icon: 'car', onClick: onGarage },
     { label: 'Outfits', icon: 'outfits', onClick: onOutfits },
     { label: 'Settings', icon: 'settings', onClick: onSettings },
@@ -59,7 +59,7 @@ export default function PauseHub({
       />
       <div className="pause-screen__shade" aria-hidden="true" />
       <section className="pause-panel">
-        <p className="eyebrow">VICE CITY STORIES</p>
+        <p className="eyebrow">HARBOR LEDGER</p>
         <h1>
           PAUSED<span>.</span>
         </h1>

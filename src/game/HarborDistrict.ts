@@ -6,6 +6,8 @@ import type { GroundPoint } from './HarborLayout';
 import { composeMatrix, GeometryBatch } from './Merge';
 import type { QualitySettings } from './Quality';
 import type { BuildingBox } from './World';
+import type { ApplyWorldSurface } from './WorldSurfaces';
+import { bindWaterSky, waterMaterial } from './WaterSurface';
 
 const WALL_COLORS = [0xb59477, 0xa16f5c, 0xc6b69c, 0x96a5a0, 0xa1a2a2];
 
@@ -16,27 +18,25 @@ function flatPolygon(ring: readonly GroundPoint[]): THREE.ShapeGeometry {
 }
 
 /** Draw the snapshotted map and return its building and shore colliders in world metres. */
-export function buildHarbor(parent: THREE.Group, quality: QualitySettings, track: Track): BuildingBox[] {
+export function buildHarbor(
+  parent: THREE.Group, quality: QualitySettings, track: Track, applySurface: ApplyWorldSurface,
+  waterClock: { value: number },
+): BuildingBox[] {
   const group = new THREE.Group();
   group.name = 'north-harbor';
   parent.add(group);
   const geo = track(new THREE.BoxGeometry());
   const disc = track(new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2));
   const mat = (color: number, roughness = .92) => track(new THREE.MeshStandardMaterial({ color, roughness }));
-  const paving = mat(0xaaa18c);
-  const asphalt = mat(0x999999);
-  const asphaltTexture = track(new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL ?? '/'}world-v2/surfaces/asphalt.jpg`));
-  asphaltTexture.colorSpace = THREE.SRGBColorSpace;
-  asphaltTexture.wrapS = asphaltTexture.wrapT = THREE.RepeatWrapping;
-  asphaltTexture.anisotropy = 4;
-  asphalt.map = asphaltTexture;
-  const water = mat(0x286c79, .24);
-  water.name = 'Coastal_Water';
-  const sea = new THREE.Mesh(track(new THREE.PlaneGeometry(810, 480)), water);
+  const paving = applySurface(mat(0xc5bfb0, .96), 'pavers', 2.4);
+  const asphalt = applySurface(mat(0xc3c3be, .96), 'asphalt');
+  const sea = new THREE.Mesh(track(new THREE.PlaneGeometry(1140, 765, 52, 36)), track(waterMaterial(waterClock)));
   sea.rotation.x = -Math.PI / 2;
-  sea.position.set(210, -.42, -435);
+  sea.position.set(265, -.42, -577.5);
+  sea.name = 'harbor-water';
+  bindWaterSky(sea);
   group.add(sea);
-  const land = new THREE.Mesh(track(flatPolygon(HARBOR_LAND)), mat(0x8c8a7b));
+  const land = new THREE.Mesh(track(flatPolygon(HARBOR_LAND)), applySurface(mat(0xaba999), 'concrete', 4));
   land.position.y = .023;
   land.receiveShadow = true;
   group.add(land);
@@ -92,11 +92,17 @@ export function buildHarbor(parent: THREE.Group, quality: QualitySettings, track
         THREE.MathUtils.lerp(a[1], b[1], n / count), 0, .065, .9, .065);
     }
   }
-  const walls = WALL_COLORS.map(color => mat(color));
-  const roof = mat(0x666764);
-  const frame = mat(0xc7ba9d);
-  const glass = mat(0x3b535e, .23);
-  const warm = track(new THREE.MeshStandardMaterial({ color: 0x876c4c, emissive: 0x60401b, emissiveIntensity: .23 }));
+  const walls = WALL_COLORS.map((color, i) => i === 1 ? applySurface(mat(color), 'brick', 1.44)
+    : applySurface(mat(color), 'plaster', 2));
+  const roof = applySurface(mat(0x85857e), 'concrete', 3.2);
+  const frame = applySurface(mat(0xc7ba9d), 'concrete', 2.4);
+  const windowFrame = mat(0x343d3c, .44);
+  const glass = track(new THREE.MeshPhysicalMaterial({
+    color: 0x435964, roughness: .17, clearcoat: .8, clearcoatRoughness: .14, envMapIntensity: 1.25,
+  }));
+  const warm = track(new THREE.MeshPhysicalMaterial({
+    color: 0x665e4f, roughness: .32, clearcoat: .55, emissive: 0x44301b, emissiveIntensity: .16,
+  }));
   const details = quality.tier === 'high' || quality.tier === 'ultra';
   const identity = new THREE.Matrix4();
   const colliders: BuildingBox[] = [];
@@ -142,9 +148,19 @@ export function buildHarbor(parent: THREE.Group, quality: QualitySettings, track
         }
         for (let j = 0; j < bays; j++) {
           const along = (j + .5) * bay;
-          facade((osmId + level + j) % 9 === 0 ? warm : glass,
-            along, mid, -.23, bay - pier + .015, windowHeight, .052);
-          if (details) facade(frame, along, base + sill, -.025, bay - pier + .14, .075, .22);
+          const width = bay - pier + .015;
+          const pane = (osmId + level + j) % 9 === 0 ? warm : glass;
+          facade(pane, along, mid, -.23, width, windowHeight, .052);
+          if (!details) continue;
+          facade(frame, along, base + sill, -.025, width + .14, .075, .22);
+          for (const side of [-1, 1]) {
+            facade(windowFrame, along + side * (width / 2 - .027), mid, -.183, .055, windowHeight, .05);
+            facade(windowFrame, along, mid + side * (windowHeight / 2 - .027), -.183, width, .055, .05);
+          }
+          facade(windowFrame, along, mid, -.179, .045, windowHeight, .047);
+          if (level === 0 || (osmId + i) % 3 === 0) {
+            facade(windowFrame, along, mid + windowHeight * .16, -.179, width, .045, .047);
+          }
         }
       }
       facade(frame, length / 2, height - .11, -.065, length, .22, .32);

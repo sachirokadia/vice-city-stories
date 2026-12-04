@@ -1,15 +1,39 @@
 /**
- * The waterfront: sand, boardwalk promenade with a railing, and the
- * ocean — a large plane with a small vertex/fragment shader so the
- * water gently rolls and the shore foams. The shader is cheap
- * (48x48 segments, two sine waves) and its clock is advanced by
- * World.update, which the engine calls every frame.
+ * The waterfront includes the beach, boardwalk and ocean. World.update
+ * advances the water shader's clock for waves and shoreline foam.
  */
 import * as THREE from 'three';
+import { bindWaterSky, waterMaterial } from './WaterSurface';
 import type { CityLayout } from './CityGenerator';
 import { CITY_HALF, mulberry32 } from './CityGenerator';
 import type { Track } from './Buildings';
 import { GeometryBatch, composeMatrix } from './Merge';
+
+/** Coastal foothills beyond the western city limits form a continuous inland horizon. */
+export function buildFoothills(group: THREE.Group, track: Track): void {
+  const terrain = track(new THREE.PlaneGeometry(360, 1260, 32, 100));
+  terrain.rotateX(-Math.PI / 2);
+  const points = terrain.attributes.position;
+  const colors = new Float32Array(points.count * 3);
+  const scrub = new THREE.Color('#5e694e'), rock = new THREE.Color('#969183'), shade = new THREE.Color();
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), z = points.getZ(i);
+    const inland = (180 - x) / 360;
+    const ridge = Math.sin(inland * Math.PI) ** 1.6;
+    const relief = 54 + 21 * Math.sin(z * .018) + 14 * Math.cos(z * .032 + inland * 6)
+      + 6 * Math.sin(z * .088 - inland * 13);
+    const height = Math.max(-2, relief * ridge - 2);
+    points.setY(i, height);
+    shade.copy(scrub).lerp(rock, THREE.MathUtils.clamp((height - 19) / 65 + .12 * Math.sin(z * .12), 0, 1));
+    shade.toArray(colors, i * 3);
+  }
+  terrain.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  terrain.computeVertexNormals();
+  const hills = new THREE.Mesh(terrain, track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
+  hills.name = 'western-coastal-foothills';
+  hills.position.set(-382, 0, -155);
+  group.add(hills);
+}
 
 function makeSandTexture(track: Track): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -57,7 +81,8 @@ export function buildEnvironment(
   group: THREE.Group,
   layout: CityLayout,
   track: Track,
-): { update: (dt: number) => void } {
+  waterClock: { value: number },
+): void {
   // --- Sand ------------------------------------------------------------
   const sandW = layout.waterStartX - 8 - layout.beachStartX;
   const sand = new THREE.Mesh(
@@ -224,56 +249,11 @@ export function buildEnvironment(
     }
   }
 
-  // --- Ocean (animated shader) ------------------------------------------
-  const uniforms = { uTime: { value: 0 } };
-  const oceanMat = track(
-    new THREE.ShaderMaterial({
-      uniforms,
-      vertexShader: /* glsl */ `
-        uniform float uTime;
-        varying vec2 vPos;
-        void main() {
-          vec3 p = position;
-          // Small breakers at the beach and a longer swell offshore.
-          float openSea = smoothstep(0.0, 30.0, p.x + 122.0);
-          p.z += sin(p.x * .22 - uTime * 1.25 + p.y * .045) * mix(.035, .21, openSea)
-               + sin(p.y * .055 - uTime * .65) * .10 * openSea;
-          vPos = p.xy;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying vec2 vPos;
-        void main() {
-          // vPos.x: -122 at the shore, +122 far out east.
-          float distanceToShore = vPos.x + 122.0;
-          float shore = smoothstep(0.0, 71.0, distanceToShore);
-          vec3 shallow = vec3(.16, .53, .49);
-          vec3 deep = vec3(.035, .22, .36);
-          vec3 col = mix(shallow, deep, shore);
-          float ripple = sin(vPos.x * 1.35 + vPos.y * .31 + uTime * 1.3)
-                       + .55 * sin(vPos.x * 2.85 - vPos.y * 1.21 + uTime * .73);
-          col += vec3(.035, .07, .074) * ripple;
-          float swell = sin(distanceToShore * 1.18 + .73 * sin(vPos.y * .31) + uTime * 1.31);
-          float broken = smoothstep(-.7, .55, sin(vPos.y * 1.7 + vPos.x * 2.3) + .3 * ripple);
-          float foam = smoothstep(.73, .99, swell) * (1.0 - smoothstep(2.0, 11.0, distanceToShore)) * broken;
-          float lip = (1.0 - smoothstep(0.08, .9, distanceToShore)) * (.48 + .34 * broken);
-          col = mix(col, vec3(.76, .91, .86), max(foam * .68, lip));
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    }),
-  );
-  const ocean = new THREE.Mesh(track(new THREE.PlaneGeometry(244, 440, 48, 48)), oceanMat);
+  const shoreX = layout.waterStartX - 8;
+  const ocean = new THREE.Mesh(track(new THREE.PlaneGeometry(710, 440, 64, 48)), track(waterMaterial(waterClock, shoreX)));
   ocean.rotation.x = -Math.PI / 2;
-  ocean.position.set(layout.waterStartX - 8 + 122, 0.105, 0);
+  ocean.position.set(shoreX + 355, .105, 0);
   ocean.name = 'shoreline-water';
+  bindWaterSky(ocean);
   group.add(ocean);
-
-  return {
-    update: (dt: number) => {
-      uniforms.uTime.value += dt;
-    },
-  };
 }

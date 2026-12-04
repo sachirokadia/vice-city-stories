@@ -15,11 +15,10 @@ import type { QualitySettings } from './Quality';
 import { generateLayout, CITY_HALF } from './CityGenerator';
 import { buildBeaconTower } from './Buildings';
 import { buildCityArchitecture } from './CityArchitecture';
-import type { Track } from './Buildings';
 import { buildRoads } from './Roads';
 import type { SignalState } from './Roads';
 import { buildVegetation } from './Vegetation';
-import { buildEnvironment } from './Environment';
+import { buildEnvironment, buildFoothills } from './Environment';
 import { buildStreetProps } from './StreetProps';
 import { buildGarage } from './Garage';
 import { buildShop } from './Shop';
@@ -29,6 +28,7 @@ import { installCoastalDistrict } from './CoastalDistrict';
 import { buildHarbor } from './HarborDistrict';
 import { HARBOR_JOIN_Z } from './HarborLayout';
 import type { GroundPoint } from './HarborLayout';
+import { createWorldSurfaces } from './WorldSurfaces';
 import type { CoastalLoadStatus } from './CoastalDistrict';
 
 export interface BuildingBox {
@@ -55,40 +55,6 @@ export interface WorldHandle {
   dispose: () => void;
 }
 
-function makeGroundTexture(track: Track): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#2e2a33';
-  ctx.fillRect(0, 0, 512, 512);
-  // Subtle asphalt noise.
-  for (let i = 0; i < 2600; i++) {
-    const v = 38 + Math.floor(Math.random() * 22);
-    ctx.fillStyle = `rgb(${v},${v - 2},${v + 6})`;
-    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
-  }
-  // Sidewalk grid lines.
-  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i <= 512; i += 64) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i, 512);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, i);
-    ctx.lineTo(512, i);
-    ctx.stroke();
-  }
-  const tex = track(new THREE.CanvasTexture(c));
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(24, 24);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 export function buildWorld(scene: THREE.Scene, quality: QualitySettings, onAssets?: (status: CoastalLoadStatus) => void): WorldHandle {
   const group = new THREE.Group();
   group.name = 'vice-city';
@@ -99,12 +65,13 @@ export function buildWorld(scene: THREE.Scene, quality: QualitySettings, onAsset
   };
 
   const layout = generateLayout();
+  const applySurface = createWorldSurfaces(track, quality);
+  const waterClock = { value: 0 };
 
   // ---- Base ground (under everything) ----
-  const groundTex = makeGroundTexture(track);
   const ground = new THREE.Mesh(
     track(new THREE.PlaneGeometry(CITY_HALF + 20 + layout.waterStartX - 8, CITY_HALF + 20 - HARBOR_JOIN_Z)),
-    track(new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, metalness: 0 })),
+    applySurface(track(new THREE.MeshStandardMaterial({ color: 0x807e74, roughness: .98 })), 'concrete', 5),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.x = (layout.waterStartX - 8 - CITY_HALF - 20) / 2;
@@ -132,20 +99,23 @@ export function buildWorld(scene: THREE.Scene, quality: QualitySettings, onAsset
   for (const surface of Object.values(padSurfaces)) {
     const geometry = surface.batch.build();
     if (!geometry) continue;
-    const pads = new THREE.Mesh(track(geometry), track(new THREE.MeshStandardMaterial({ color: surface.color, roughness: .94 })));
+    const material = track(new THREE.MeshStandardMaterial({ color: surface.color, roughness: .94 }));
+    if (surface !== padSurfaces.garden) applySurface(material, 'concrete', 4);
+    const pads = new THREE.Mesh(track(geometry), material);
     pads.receiveShadow = true;
     group.add(pads);
   }
 
   // ---- The city itself, from the Phase 2 modules ----
-  const buildings = buildCityArchitecture(group, layout, quality, track);
+  const buildings = buildCityArchitecture(group, layout, quality, track, applySurface);
   buildings.push(...coastalCollisionBoxes());
-  buildings.push(...buildHarbor(group, quality, track));
+  buildings.push(...buildHarbor(group, quality, track, applySurface, waterClock));
   const coastalDistrict = installCoastalDistrict(group, quality, onAssets);
-  const roads = buildRoads(group, layout, quality, track);
+  const roads = buildRoads(group, layout, quality, track, applySurface);
   buildVegetation(group, layout, quality, track);
   buildStreetProps(group, layout, quality, track);
-  const env = buildEnvironment(group, layout, track);
+  buildEnvironment(group, layout, track, waterClock);
+  buildFoothills(group, track);
 
   // ---- The Sunset Garage: one physical garage, south-east of spawn.
   // Its walls are solid; the apron in front is walkable. ----
@@ -191,7 +161,7 @@ export function buildWorld(scene: THREE.Scene, quality: QualitySettings, onAsset
     buildings,
     signals: roads.signals,
     update: (dt: number) => {
-      env.update(dt);
+      waterClock.value += dt;
       roads.update?.(dt);
     },
     dispose: () => {

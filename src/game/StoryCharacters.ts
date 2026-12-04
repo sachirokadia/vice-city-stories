@@ -41,6 +41,13 @@ export interface StoryCharacterInfo {
 }
 
 export const STORY_CHARACTERS: Record<string, StoryCharacterInfo> = {
+  mira: {
+    id: 'mira',
+    name: 'Mira Reyes',
+    color: '#a6d7b6',
+    initial: 'M',
+    design: { shoulderScale: .86, hipScale: .95, hairStyle: 'bob', chain: false, hood: false },
+  },
   kai: { id: 'kai', name: 'Kai Reyes', color: '#ffd23e', initial: 'K' },
   mara: {
     id: 'mara',

@@ -1,4 +1,5 @@
 import type { StoryHudState } from '../game/StoryTypes';
+import { SUNSET_RUN } from '../game/StoryDefinitions';
 
 interface StoryCompleteScreenProps {
   story: StoryHudState;
@@ -12,25 +13,25 @@ export default function StoryCompleteScreen({
   onContinue,
   onReplay,
 }: StoryCompleteScreenProps) {
+  const finale = story.missionId === SUNSET_RUN.id;
   return (
-    <div className="mission-complete-overlay story-complete-overlay" role="dialog" aria-label="Story mission complete">
+    <div className="mission-complete-overlay story-complete-overlay" role="dialog" aria-label={finale ? 'Campaign complete' : 'Mission complete'}>
       <div className="mission-complete-vignette" aria-hidden="true" />
       <div className="mission-complete-content">
-        <h2 className="mission-complete-title">STORY COMPLETE</h2>
+        <h2 className="mission-complete-title">{finale ? 'CAMPAIGN COMPLETE' : 'MISSION COMPLETE'}</h2>
         <p className="mission-complete-message">
           {story.chapterTitle} — {story.title}
         </p>
         <p className="mission-complete-reward" aria-label={`Reward $${story.reward}`}>
           +${story.reward}
         </p>
-        <p className="mission-complete-sub">Cash balance: ${story.cash}</p>
-        {story.ending && (
+        {finale && (
           <p className="mission-complete-sub">
-            Ending: {story.ending === 'mara' ? 'Mara — the city keeps its secrets' : 'June — the city learns the truth'}
+            {story.ending === 'mara' ? 'The city keeps its secrets' : 'The city learns the truth'}
           </p>
         )}
-        {story.ending && (
-          <p className="mission-complete-sub">Replaying Sunset Run can change the ending.</p>
+        {story.nextMissionTitle && (
+          <p className="mission-complete-sub">Up next · {story.nextMissionTitle}</p>
         )}
         <div className="mission-complete-actions">
           <button
@@ -38,7 +39,7 @@ export default function StoryCompleteScreen({
             className="play-button mission-complete-continue story-complete-continue"
             onClick={onContinue}
           >
-            Continue
+            {finale ? 'Watch ending' : story.nextMissionTitle ? 'Continue campaign' : 'Return to the city'}
           </button>
           <button type="button" className="hud-button mission-complete-replay" onClick={onReplay}>
             ↻ Replay

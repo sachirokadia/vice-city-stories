@@ -4,6 +4,7 @@ import { mulberry32 } from './CityGenerator';
 import type { CityLayout, Face, Plot } from './CityGenerator';
 import type { QualitySettings } from './Quality';
 import type { BuildingBox } from './World';
+import type { ApplyWorldSurface } from './WorldSurfaces';
 
 const FACES: Array<{ face: Face; angle: number }> = [
   { face: 'south', angle: 0 }, { face: 'east', angle: Math.PI / 2 },
@@ -50,15 +51,17 @@ interface Instances {
 
 /** Keep the plan fixed at every quality. Small facade parts share instanced draws by district row. */
 export function buildCityArchitecture(
-  parent: THREE.Group, layout: CityLayout, quality: QualitySettings, track: Track,
+  parent: THREE.Group, layout: CityLayout, quality: QualitySettings, track: Track, applySurface: ApplyWorldSurface,
 ): BuildingBox[] {
   const box = track(new THREE.BoxGeometry());
   const quad = track(new THREE.PlaneGeometry());
   const gableOutline = new THREE.Shape().moveTo(-.5, 0).lineTo(.5, 0).lineTo(0, 1).closePath();
   const gable = track(new THREE.ExtrudeGeometry(gableOutline, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5));
-  const masonry = track(new THREE.MeshStandardMaterial({ roughness: .91 }));
+  const masonry = applySurface(track(new THREE.MeshStandardMaterial({ roughness: .95 })), 'plaster', 2);
+  const brick = applySurface(track(new THREE.MeshStandardMaterial({ roughness: .98 })), 'brick', 1.44);
+  const concrete = applySurface(track(new THREE.MeshStandardMaterial({ roughness: .98 })), 'concrete', 2.4);
   const metal = track(new THREE.MeshStandardMaterial({ roughness: .63, metalness: .28 }));
-  const glass = track(new THREE.MeshPhysicalMaterial({ roughness: .23, metalness: .14, clearcoat: .55, envMapIntensity: .5 }));
+  const glass = track(new THREE.MeshPhysicalMaterial({ roughness: .18, metalness: .08, clearcoat: .85, clearcoatRoughness: .13, envMapIntensity: 1.3 }));
   const interior = track(new THREE.MeshStandardMaterial({ roughness: .8, color: 0xf4d5a0, emissive: 0x75471c, emissiveIntensity: .35 }));
   const signage = BUSINESS_NAMES.map((name, i) => businessSign(name, i, track));
   const batches = new Map<string, Instances>();
@@ -74,7 +77,7 @@ export function buildCityArchitecture(
     const key = `${Math.floor(plot.z / 120)}:${geometry.id}:${material.id}`;
     let batch = batches.get(key);
     if (!batch) {
-      batch = { geometry, material, placements: [], castShadow: material === masonry };
+      batch = { geometry, material, placements: [], castShadow: material === masonry || material === brick || material === concrete };
       batches.set(key, batch);
     }
     transform.position.set(x, y, z);
@@ -108,7 +111,7 @@ export function buildCityArchitecture(
     });
 
     put(masonry, 0x9e9b8e, 0, .12, 0, plot.w * podium, .24, plot.d * podium);
-    put(masonry, 0x616462, 0, height - .04, 0, plot.w, .24, plot.d);
+    put(concrete, 0x73736d, 0, height - .04, 0, plot.w, .24, plot.d);
     if (home) {
       place(plot, gable, masonry, wall, plot.x, height, plot.z, plot.w, roofRise, plot.d);
       const pitch = Math.atan2(roofRise, plot.w / 2);
@@ -158,16 +161,18 @@ export function buildCityArchitecture(
         const head = floorHeight - (tower ? .52 : .63);
         const opening = spacing * (shopFront || loadingDoor || tower ? .83 : home ? .53 : .63);
         const bandTint = ground && !home ? trim : wall;
+        const wallSurface = (ground && !home) || warehouse ? concrete
+          : plot.district === 'commercial' && id % 3 !== 0 ? brick : masonry;
 
         // Continuous spandrels and individual piers surround a recessed opening.
-        part(masonry, bandTint, 0, base + sill / 2, outer - thickness / 2, facadeWidth, sill, thickness);
-        part(masonry, bandTint, 0, base + (head + floorHeight) / 2, outer - thickness / 2,
+        part(wallSurface, bandTint, 0, base + sill / 2, outer - thickness / 2, facadeWidth, sill, thickness);
+        part(wallSurface, bandTint, 0, base + (head + floorHeight) / 2, outer - thickness / 2,
           facadeWidth, floorHeight - head, thickness);
         for (let bay = 0; bay <= bays; bay++) {
           const along = -facadeWidth / 2 + bay * spacing;
           const corner = bay === 0 || bay === bays;
           const pier = spacing - opening;
-          part(masonry, bandTint, along + (corner ? (bay === 0 ? 1 : -1) * pier / 4 : 0),
+          part(wallSurface, bandTint, along + (corner ? (bay === 0 ? 1 : -1) * pier / 4 : 0),
             base + (head + sill) / 2, outer - thickness / 2, corner ? pier / 2 : pier, head - sill, thickness);
         }
         for (let bay = 0; bay < bays; bay++) {

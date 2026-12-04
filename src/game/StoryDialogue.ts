@@ -18,7 +18,7 @@
  * `setsFlag` first).
  *
  * Writing rules (9A §4.6): every line is one or two sentences;
- * Kai's choices are dry and short; no choice is a trap — a
+ * Mira's choices are dry and short; no choice is a trap — a
  * choice changes a flag, a line, or nothing at all, never the
  * mission outcome; every dialogue has exactly one end node,
  * and the end node fires the event that lets the mission
@@ -49,7 +49,7 @@ export type DialogueEvent =
   | { type: 'setWanted'; heat: number };
 
 export interface DialogueChoice {
-  /** The player's line, in Kai's voice. */
+  /** The player's line, in Mira's voice. */
   text: string;
   /** Node id to go to when this choice is picked. */
   next: string;
@@ -96,7 +96,7 @@ export const MARA_FIRST_LIGHT: DialogueDef = {
     {
       id: 'm1',
       speaker: 'mara',
-      text: "Kai. You're on time for once. This package goes to Beacon Tower, and it goes now.",
+      text: "Mira. You're on time for once. This package goes to Beacon Tower, and it goes now.",
       next: 'm2',
     },
     {
@@ -122,7 +122,7 @@ export const MARA_FIRST_LIGHT: DialogueDef = {
     {
       id: 'm3b',
       speaker: 'mara',
-      text: "You know my rule, Kai. You don't open it, you don't ask. That's why I hire you.",
+      text: "You know my rule, Mira. You don't open it, you don't ask. That's why I hire you.",
       next: 'm4',
     },
     {
@@ -143,7 +143,7 @@ export const RICO_DOCKSIDE_STATIC: DialogueDef = {
     {
       id: 'r1',
       speaker: 'rico',
-      text: "Kai. There's the crate, there's the beach, and there's a forklift that hates me. In that order.",
+      text: "Mira. There's the crate, there's the beach, and there's a forklift that hates me. In that order.",
       next: 'r2',
     },
     {
@@ -175,7 +175,7 @@ export const RICO_DOCKSIDE_STATIC: DialogueDef = {
     {
       id: 'r4',
       speaker: 'rico',
-      text: 'Beach, hideout — lose the tail first — then lie low till the heat dies. And Kai — if the crate talks, you didn\u2019t hear it.',
+      text: 'Beach, hideout — lose the tail first — then lie low till the heat dies. And Mira — if the crate talks, you didn\u2019t hear it.',
       end: true,
       event: { type: 'completeObjective', objectiveId: 'talk-rico' },
     },
@@ -192,7 +192,7 @@ export const JUNE_SIGNAL_LOST: DialogueDef = {
     {
       id: 'j1',
       speaker: 'june',
-      text: 'Kai Reyes. Three clues, three landmarks, one source who stopped answering. You\u2019re the second pair of eyes.',
+      text: 'Mira Reyes. Three clues, three landmarks, one source who stopped answering. You\u2019re the second pair of eyes.',
       next: 'j2',
     },
     {
@@ -285,7 +285,7 @@ export const VIC_TAIL_SPIN: DialogueDef = {
     {
       id: 'v1',
       speaker: 'vic',
-      text: "Kai Reyes. Sana at the food truck says Vera's been asking about you — she hears everything before the docks do.",
+      text: "Mira Reyes. Sana at the food truck says Vera's been asking about you — she hears everything before the docks do.",
       next: 'v2',
     },
     {
@@ -330,7 +330,7 @@ export const MARA_HOLD_LINE: DialogueDef = {
     {
       id: 'h1',
       speaker: 'mara',
-      text: "Kai, it's Mara. Northgate is coming for the beach stash, and they're coming now. The beacon is all that stands between them and it.",
+      text: "Mira, it's Mara. Northgate is coming for the beach stash, and they're coming now. The beacon is all that stands between them and it.",
       next: 'h2',
     },
     {
@@ -352,7 +352,7 @@ export const MARA_HOLD_LINE: DialogueDef = {
     {
       id: 'h3b',
       speaker: 'mara',
-      text: "The same thing that's in everything lately: paper that should have stayed buried. Hold the line, Kai.",
+      text: "The same thing that's in everything lately: paper that should have stayed buried. Hold the line, Mira.",
       next: 'h4',
     },
     {
@@ -373,13 +373,13 @@ export const MARA_HOLD_LINE_AFTER: DialogueDef = {
     {
       id: 'a1',
       speaker: 'mara',
-      text: 'Beacon\u2019s still standing. The beach is still ours. You did that, Kai.',
+      text: 'Beacon\u2019s still standing. The beach is still ours. You did that, Mira.',
       next: 'a2',
     },
     {
       id: 'a2',
       speaker: 'mara',
-      text: "Word travels fast on the docks. Wear the jacket — the crew will know you held the line. And Kai: Vera's people were watching the beach tonight.",
+      text: "Word travels fast on the docks. Wear the jacket — the crew will know you held the line. And Mira: Vera's people were watching the beach tonight.",
       choices: [
         { text: "Watching the beach, or watching me?", next: 'a3a' },
         { text: "The jacket's mine? I'll wear it.", next: 'a3b' },
@@ -422,7 +422,7 @@ export const ROOK_DOCKSIDE_TROUBLE: DialogueDef = {
     {
       id: 'k1',
       speaker: 'rook',
-      text: "Kai Reyes. Three of Northgate's finest are on my docks, and I don't do evictions for free. But you might.",
+      text: "Mira Reyes. Three of Northgate's finest are on my docks, and I don't do evictions for free. But you might.",
       next: 'k2',
     },
     {
@@ -515,7 +515,7 @@ export const ROOK_DOCKSIDE_AFTER: DialogueDef = {
 };
 
 /** 2.4 THE LONG WAY OUT — Dana Cole and the escape lesson.
- * Dana reveals that Vera set Kai up: `vera-lied` is set by
+ * Dana reveals that Vera set Mira up: `vera-lied` is set by
  * mission completion, but the truth lands here. */
 export const DANA_LONG_WAY_OUT: DialogueDef = {
   id: 'dana-long-way-out',
@@ -524,7 +524,7 @@ export const DANA_LONG_WAY_OUT: DialogueDef = {
     {
       id: 'n1',
       speaker: 'dana',
-      text: "Kai Reyes. You drive like a courier — careful, slow, polite. Tonight you drive like someone who's being hunted. Because you are.",
+      text: "Mira Reyes. You drive like a courier — careful, slow, polite. Tonight you drive like someone who's being hunted. Because you are.",
       next: 'n2',
     },
     {
@@ -540,13 +540,13 @@ export const DANA_LONG_WAY_OUT: DialogueDef = {
     {
       id: 'n3a',
       speaker: 'dana',
-      text: "The lesson is free. The favour is the drive. You owe me a sunrise, Kai — I'll collect when I'm ready.",
+      text: "The lesson is free. The favour is the drive. You owe me a sunrise, Mira — I'll collect when I'm ready.",
       next: 'n4',
     },
     {
       id: 'n3b',
       speaker: 'dana',
-      text: 'Vera. She set up the package job, then told Northgate where to find it. You were never the courier, Kai. You were the bait.',
+      text: 'Vera. She set up the package job, then told Northgate where to find it. You were never the courier, Mira. You were the bait.',
       next: 'n4',
     },
     {
@@ -573,20 +573,20 @@ export const MILO_DEAD_DROP: DialogueDef = {
     {
       id: 'o1',
       speaker: 'milo',
-      text: "You're Kai, right? Rook says you're the one. Three drops, three places, and I'm the only one who knows all three. Probably.",
+      text: "You're Mira, right? Rook says you're the one. Three drops, three places, and I'm the only one who knows all three. Probably.",
       next: 'o2',
     },
     {
       id: 'o2',
       speaker: 'milo',
-      text: "Okay, okay. West park, the garage, the tower — and the exact spots, since Rook already paid for the tip: the middle of the park, the garage door, the tower plaza. Don't make me repeat them.",
+      text: "West park, the garage, and North Harbor. Since Rook paid for the tip: the middle of the park, the garage door, and the first waterfront junction north of Ocean Drive.",
       condition: 'refused-rook',
       next: 'o3',
     },
     {
       id: 'o3',
       speaker: 'milo',
-      text: "West park, the garage, the tower — somewhere in each. I know the exact spots, but Rook didn't pay me to share those. Sorry, not sorry.",
+      text: "West park, the garage, and the waterfront at North Harbor. Follow Ocean Drive north into the harbor. That's all you're getting for free.",
       condition: 'took-rooks-job',
       next: 'o4',
     },
@@ -600,7 +600,7 @@ export const MILO_DEAD_DROP: DialogueDef = {
   ],
 };
 
-/** 3.1 closing — Lena Ortiz patches Kai up at the boardwalk clinic. */
+/** 3.1 closing — Lena Ortiz patches Mira up at the boardwalk clinic. */
 export const LENA_DEAD_DROP: DialogueDef = {
   id: 'lena-dead-drop',
   start: 'l1',
@@ -636,7 +636,7 @@ export const LENA_DEAD_DROP: DialogueDef = {
     {
       id: 'l4',
       speaker: 'lena',
-      text: 'One more thing: whatever\u2019s in that warehouse, it isn\u2019t just paper. People don\u2019t guard paper with six guns. Be careful, Kai.',
+      text: 'One more thing: whatever\u2019s in that warehouse, it isn\u2019t just paper. People don\u2019t guard paper with six guns. Be careful, Mira.',
       end: true,
       event: { type: 'completeObjective', objectiveId: 'talk-lena' },
     },
@@ -644,7 +644,7 @@ export const LENA_DEAD_DROP: DialogueDef = {
 };
 
 /** 3.2 CRANE'S NEST — June and Theo. Theo gives the car:
- * finish the job and the Vortex RS is Kai's. */
+ * finish the job and the Vortex RS is Mira's. */
 export const JUNE_CRANES_NEST: DialogueDef = {
   id: 'june-cranes-nest',
   start: 'e1',
@@ -664,7 +664,7 @@ export const JUNE_CRANES_NEST: DialogueDef = {
     {
       id: 'e3',
       speaker: 'june',
-      text: 'Two groups of three. Clear them, take the ledger, and come back to this van. The ledger is the story, Kai — everything else is noise.',
+      text: 'Two groups of three. Clear them, take the ledger, and come back to this van. The ledger is the story, Mira — everything else is noise.',
       choices: [
         { text: "The car's mine if I finish?", next: 'e4a' },
         { text: "Six hostiles. What's the plan, June?", next: 'e4b' },
@@ -693,7 +693,7 @@ export const JUNE_CRANES_NEST: DialogueDef = {
   ],
 };
 
-/** 3.3 SUNSET RUN — Mara sends Kai to the tower with the ledger. */
+/** 3.3 SUNSET RUN — Mara sends Mira to the tower with the ledger. */
 export const MARA_SUNSET_RUN: DialogueDef = {
   id: 'mara-sunset-run',
   start: 'u1',
@@ -701,13 +701,13 @@ export const MARA_SUNSET_RUN: DialogueDef = {
     {
       id: 'u1',
       speaker: 'mara',
-      text: 'Kai. You have the ledger, and the whole city knows it. The tower, sunset, and the Vortex RS — that car was built for this run.',
+      text: 'Mira. You have the ledger, and the whole city knows it. The Vortex is ready. Take it to Beacon Tower.',
       next: 'u2',
     },
     {
       id: 'u2',
       speaker: 'mara',
-      text: "Seventy heat, Kai, and two minutes on the clock. The police and Northgate — everyone with a badge or a gun is looking for that car. Don't stop. Don't explain. Just drive.",
+      text: "Seventy heat, Mira, and two minutes on the clock. The police and Northgate — everyone with a badge or a gun is looking for that car. Don't stop. Don't explain. Just drive.",
       choices: [
         { text: "Seventy heat? In the RS?", next: 'u3a' },
         { text: 'What happens at the tower?', next: 'u3b' },
@@ -723,7 +723,7 @@ export const MARA_SUNSET_RUN: DialogueDef = {
     {
       id: 'u3b',
       speaker: 'mara',
-      text: "Silas Crane will be waiting. He always waits — it's his favourite move. Listen to him, Kai. Then decide for yourself.",
+      text: "Silas Crane will be waiting. He always waits — it's his favourite move. Listen to him, Mira. Then decide for yourself.",
       next: 'u4',
     },
     {
@@ -750,13 +750,13 @@ export const SILAS_FINALE: DialogueDef = {
     {
       id: 's1',
       speaker: 'ferris',
-      text: "He's waited a long time for this ledger, Kai Reyes. Longer than you've been alive. Mind your step on the plaza.",
+      text: "He's waited a long time for this ledger, Mira Reyes. Longer than you've been alive. Mind your step on the plaza.",
       next: 's2',
     },
     {
       id: 's2',
       speaker: 'silas',
-      text: 'Kai Reyes. Polite of you to bring it yourself. I have two offers, and I only make them once.',
+      text: 'Mira Reyes. Polite of you to bring it yourself. I have two offers, and I only make them once.',
       next: 's3',
     },
     {
@@ -781,21 +781,21 @@ export const SILAS_FINALE: DialogueDef = {
     {
       id: 's4a',
       speaker: 'silas',
-      text: "Then the city keeps its secrets, Kai Reyes. Mara will burn it before dawn — and you will have chosen the quiet.",
+      text: "Then the city keeps its secrets, Mira Reyes. Mara will burn it before dawn — and you will have chosen the quiet.",
       condition: 'ending-mara',
       next: 's5',
     },
     {
       id: 's4b',
       speaker: 'silas',
-      text: "Then the city learns the truth, Kai Reyes. June will print every name — and you will have chosen the noise.",
+      text: "Then the city learns the truth, Mira Reyes. June will print every name — and you will have chosen the noise.",
       condition: 'ending-june',
       next: 's5',
     },
     {
       id: 's5',
       speaker: 'silas',
-      text: 'Either way, Kai Reyes — the ledger was never the point. You were. The city needed someone who could carry it, and it chose you.',
+      text: 'Either way, Mira Reyes — the ledger was never the point. You were. The city needed someone who could carry it, and it chose you.',
       end: true,
       event: { type: 'completeObjective', objectiveId: 'talk-silas' },
     },

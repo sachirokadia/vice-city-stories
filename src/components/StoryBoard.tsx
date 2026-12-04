@@ -20,7 +20,7 @@ export default function StoryBoard({ board, onSelect, onClose }: StoryBoardProps
     <div className="mission-board-overlay story-board-overlay" role="dialog" aria-label="Story board">
       <div className="mission-board story-board">
         <div className="mission-board-header">
-          <h2 className="mission-board-title">VICE CITY STORIES</h2>
+          <h2 className="mission-board-title">HARBOR LEDGER</h2>
           <span className="mission-board-cash" aria-label={`Cash $${board.cash}`}>
             ${board.cash}
           </span>

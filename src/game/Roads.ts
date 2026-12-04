@@ -10,6 +10,7 @@ import type { QualitySettings } from './Quality';
 import type { CityLayout } from './CityGenerator';
 import { CITY_HALF } from './CityGenerator';
 import type { Track } from './Buildings';
+import type { ApplyWorldSurface } from './WorldSurfaces';
 import { GeometryBatch, composeMatrix } from './Merge';
 
 export const SIGNAL_SPOTS: Array<[number, number]> = [
@@ -40,17 +41,11 @@ export function buildRoads(
   layout: CityLayout,
   quality: QualitySettings,
   track: Track,
+  applySurface: ApplyWorldSurface,
 ): { update?: (dt: number) => void; signals: SignalState } {
-  const surface = (name: string, color: number) => {
-    const map = track(new THREE.TextureLoader().load(`${import.meta.env?.BASE_URL ?? '/'}world-v2/surfaces/${name}.jpg`));
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = 4;
-    return track(new THREE.MeshStandardMaterial({ color, map, roughness: .94 }));
-  };
-  const roadMat = surface('asphalt', 0xb6b6b4);
-  const walkMat = surface('pavers', 0xc9c4b8);
-  const curbMat = track(new THREE.MeshStandardMaterial({ color: 0xaaa496, roughness: .9 }));
+  const roadMat = applySurface(track(new THREE.MeshStandardMaterial({ color: 0xc3c3be, roughness: .96 })), 'asphalt');
+  const walkMat = applySurface(track(new THREE.MeshStandardMaterial({ color: 0xcfcfc9, roughness: .97 })), 'pavers');
+  const curbMat = applySurface(track(new THREE.MeshStandardMaterial({ color: 0xc8c4b9, roughness: .96 })), 'concrete', 2.4);
   const edgeMat = track(new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.8 }));
   const dashMat = track(new THREE.MeshStandardMaterial({ color: 0xf2b234, roughness: 0.8 }));
   const crossMat = track(new THREE.MeshStandardMaterial({ color: 0xe8e6e0, roughness: 0.8 }));

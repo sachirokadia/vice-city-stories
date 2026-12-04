@@ -7,8 +7,7 @@
  */
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { createCharacter } from '../game/Character';
-import { applyOutfit } from '../game/Outfits';
+import { createMiraCharacter } from '../game/Player';
 import type { OutfitDef } from '../game/Outfits';
 
 interface CharacterPreviewProps {
@@ -63,8 +62,8 @@ export default function CharacterPreview({ outfit }: CharacterPreviewProps) {
       disposables.push(r);
       return r;
     };
-    const { group, mats, parts } = createCharacter(track);
-    applyOutfit(mats, parts, outfit);
+    const { group, detailed, applyOutfit } = createMiraCharacter(track);
+    applyOutfit(outfit);
     scene.add(group);
 
     const resize = () => {
@@ -89,6 +88,7 @@ export default function CharacterPreview({ outfit }: CharacterPreviewProps) {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       scene.remove(group);
+      detailed.dispose();
       for (const d of disposables) {
         try {
           d.dispose();

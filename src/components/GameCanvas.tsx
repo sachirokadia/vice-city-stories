@@ -20,6 +20,7 @@ import MissionCompleteScreen from './MissionCompleteScreen';
 import MissionFailedScreen from './MissionFailedScreen';
 import MissionBoard from './MissionBoard';
 import StoryBoard from './StoryBoard';
+import PropertiesPanel from './PropertiesPanel';
 import StoryHUD from './StoryHUD';
 import StoryCompleteScreen from './StoryCompleteScreen';
 import StoryFailedScreen from './StoryFailedScreen';
@@ -51,7 +52,6 @@ import type { CollectibleState } from '../game/Collectibles';
 import type { SprintHudState } from '../game/Sprint';
 
 interface GameCanvasProps {
-  startLocation?: 'campaign' | 'ocean-drive' | 'north-harbor';
   settings: GameSettings;
   onSettingsChange: (next: GameSettings) => void;
   onExitToMenu: () => void;
@@ -66,7 +66,7 @@ const IS_TOUCH =
  * this component only mounts the canvas, wires the engine's
  * lifecycle to React's, and renders the overlay UI.
  */
-export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, startLocation = 'campaign' }: GameCanvasProps) {
+export default function GameCanvas({ settings, onSettingsChange, onExitToMenu }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const [fps, setFps] = useState(0);
@@ -121,6 +121,7 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
   // hub instead of resuming. It is never true while the hub itself
   // is visible.
   const [showMap, setShowMap] = useState(false);
+  const [showProperties, setShowProperties] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [stats, setStats] = useState<StatsSnapshot | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('Graphics');
@@ -221,12 +222,9 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
       // Debug handle for automated checks (input state, position).
       (window as unknown as { __vcsEngine?: GameEngine }).__vcsEngine = engine;
       const activeEngine = engine;
-      void activeEngine.waitForWorldAssets().then(status => {
+      void activeEngine.waitForWorldAssets().then(() => {
         if (cancelled) return;
-        if (startLocation === 'ocean-drive' && status.failed) throw new Error('Some Ocean Drive models could not download. Please return to the menu and try again.');
-        if (startLocation === 'ocean-drive') activeEngine.exploreOceanDrive();
-        else if (startLocation === 'north-harbor') activeEngine.exploreNorthHarbor();
-        else activeEngine.restoreSavedStoryCheckpoint();
+        activeEngine.restoreSavedStoryCheckpoint();
         activeEngine.start(); setStarted(true);
       }).catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Model loading failed.'); });
     } catch (err) {
@@ -294,7 +292,7 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
     if (!engine) return;
     const target =
       settings.quality === 'auto' ? detectQuality('auto').tier : settings.quality;
-    if (engine.quality.tier !== target) engine.applyQualityPreset(target);
+    engine.applyQualityPreset(target, settings.quality === 'auto');
   }, [settings.quality]);
 
   const togglePause = () => {
@@ -733,7 +731,7 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
     !showOutfits &&
     !showCollection &&
     !showRange &&
-    !showMap &&
+    !showMap && !showProperties &&
     !showStats;
 
   // Escape resumes, but ONLY from the hub — never while a panel,
@@ -780,8 +778,8 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
           {!hudHidden && (
             <div className="hud hud-top">
             <div className="hud-title">
-              <strong>VICE CITY</strong>
-              <span>Stories · free roam</span>
+              <strong>HARBOR LEDGER</strong>
+              <span>{story?.state === 'finished' ? 'Mira Reyes · Free roam' : 'Mira Reyes'}</span>
             </div>
             <div className="hud-stats">
               <span className="hud-chip hud-cash" aria-label={`Cash $${cash}`}>
@@ -833,9 +831,9 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
                     <VcIcon name="missions" size={15} />
                     <span>Missions</span>
                   </button>
-                  <button type="button" className="hud-button" onClick={openStoryBoard} aria-label="Story board">
+                  <button type="button" className="hud-button" onClick={openStoryBoard} aria-label="Campaign missions">
                     <VcIcon name="story" size={15} />
-                    <span>Story</span>
+                    <span>Campaign</span>
                   </button>
                   <button type="button" className="hud-button" onClick={openOutfits} aria-label="Outfits">
                     <VcIcon name="outfits" size={15} />
@@ -845,6 +843,9 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
                     <VcIcon name="map" size={15} />
                     <span>Map</span>
                   </button>
+                  <button type="button" className="hud-button" onClick={() => {
+                    engineRef.current?.stop(); setPaused(true); setShowProperties(true);
+                  }}>Properties</button>
                   <button type="button" className="hud-button" onClick={togglePause} aria-label="Pause game">
                     <VcIcon name="pause" size={15} />
                     <span>Pause</span>
@@ -855,11 +856,11 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
             </div>
           )}
 
-          {mission && !hudHidden && (
+          {mission && !hudHidden && (mission.state === 'active' || story?.state === 'finished') && (
             <MissionHUD mission={mission} onAbandon={() => engineRef.current?.cancelMission()} />
           )}
 
-          {story && !hudHidden && (
+          {story && !hudHidden && mission?.state !== 'active' && (
             <StoryHUD story={story} onAbandon={() => engineRef.current?.cancelStoryMission()} />
           )}
 
@@ -1287,8 +1288,10 @@ export default function GameCanvas({ settings, onSettingsChange, onExitToMenu, s
           )}
 
           {showMap && (
-            <FullMap engineRef={engineRef} onBack={closeMap} />
+            <FullMap engineRef={engineRef} campaign={story} onBack={closeMap} />
           )}
+          {showProperties && engineRef.current && <PropertiesPanel engine={engineRef.current}
+            close={() => resumeFromPanel(() => setShowProperties(false))} />}
 
           {showStats && stats && (
             <StatisticsPanel stats={stats} onViewJobs={viewJobsFromStats} onClose={closeStats} />

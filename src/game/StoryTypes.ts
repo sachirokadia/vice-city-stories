@@ -149,7 +149,8 @@ export type StoryRuntimeState =
   | 'available'
   | 'active'
   | 'complete'
-  | 'failed';
+  | 'failed'
+  | 'finished';
 
 export type StoryFailReason =
   | 'timer'
@@ -260,6 +261,7 @@ export interface StoryHudState {
   /** The outro cinematic to play from the complete screen, when
    * the completed mission has one (9E). */
   outroCinematicId: string | null;
+  nextMissionTitle: string | null;
   /** The ending recorded when the campaign is complete. */
   ending: 'mara' | 'june' | null;
 }

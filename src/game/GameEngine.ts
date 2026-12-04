@@ -14,6 +14,8 @@ import { buildWorld } from './World';
 import type { WorldHandle } from './World';
 import type { CoastalLoadStatus } from './CoastalDistrict';
 import { OCEAN_DRIVE_ENTRY, OCEAN_DRIVE_PARKING } from './CoastalDistrictLayout';
+import { PROPERTIES, rentDue, type EstateAction } from './PropertyMarket';
+import { createPropertyBuildings } from './PropertyBuildings';
 import { HARBOR_ENTRY, HARBOR_PARKING } from './HarborLayout';
 import { polygonPush } from './FootprintCollision';
 import { createLighting } from './Lighting';
@@ -41,8 +43,7 @@ import { createMissionManager } from './MissionManager';
 import type { MissionManagerHandle } from './MissionManager';
 import type { MissionBoardState, MissionHudState } from './MissionTypes';
 import { GARAGE_ENTRANCE, STORE_ENTRANCE } from './CityGenerator';
-import { getVehicleSpec, VELOCITY_GT_ID } from './VehicleCatalog';
-import { bakeCityProbe, assignProbeToVehicle, DOWNTOWN_PROBE_POSITION } from './ReflectionProbes';
+import { getVehicleSpec } from './VehicleCatalog';
 import { InteractionRegistry } from './Interactables';
 import type { NearestInteractable } from './Interactables';
 import { createCollectibles } from './Collectibles';
@@ -122,16 +123,6 @@ import type { GarageState, GarageUiState, UpgradeKind } from './GarageProgress';
  */
 const LOW_PEDESTRIAN_CAP: PedestrianChoice = 'few';
 const LOW_TRAFFIC_CAP: TrafficChoice = 'low';
-/**
- * G1.1 — how strongly the environment map lights the scene
- * (scene.environmentIntensity). 1.0 would roughly double the ambient
- * on top of the hemisphere light and wash out the sunset palette;
- * 0.55 keeps the paint/glass/metal reflections clearly visible
- * while the diffuse lift stays a soft bounce. Per-material
- * envMapIntensity stays at its default unless a screenshot says
- * otherwise.
- */
-const ENVIRONMENT_INTENSITY = 0.55;
 const PEDESTRIAN_ORDER: readonly PedestrianChoice[] = ['off', 'few', 'normal', 'busy'];
 const TRAFFIC_ORDER: readonly TrafficChoice[] = ['off', 'low', 'medium', 'high'];
 
@@ -303,16 +294,10 @@ export class GameEngine {
   private cb: EngineCallbacks;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
+  private adaptiveQuality: boolean;
   private camera: THREE.PerspectiveCamera;
   private lighting!: LightingHandle;
   /** G1.1 — the PMREM render target behind scene.environment; disposed in dispose(). */
-  private envMapTarget: THREE.WebGLRenderTarget | null = null;
-  /** G1.1 — how long the one-time PMREM pass took at boot (ms). QA hook; null before creation. */
-  envMapMs: number | null = null;
-  /** G1.2 Stage 1 — the static downtown probe (128²), baked once at boot; disposed in dispose(). */
-  private probeTarget: THREE.WebGLRenderTarget | null = null;
-  /** G1.2 Stage 1 — how long the probe bake took at boot (ms). QA hook; null before creation / on failure. */
-  probeMs: number | null = null;
   private worldHandle!: WorldHandle;
   private player!: PlayerHandle;
   private vehicle!: VehicleHandle;
@@ -322,6 +307,7 @@ export class GameEngine {
   private police!: PoliceHandle;
   private arrest!: ArrestHandle;
   private missions!: MissionManagerHandle;
+  private propertyBuildings!: ReturnType<typeof createPropertyBuildings>;
   /** The story campaign: chapters and story missions, beside the
    * job missions, with its own data, marker and save key. */
   private story!: StoryCampaignHandle;
@@ -426,6 +412,7 @@ export class GameEngine {
     this.canvas = canvas;
     this.cb = cb;
     this.quality = quality;
+    this.adaptiveQuality = settings.quality === 'auto';
     this.invertY = settings.invertY;
     this.wantedEnabled = settings.wantedEnabled;
     this.requestedPedestrians = settings.pedestrians;
@@ -447,13 +434,13 @@ export class GameEngine {
     this.renderer.setPixelRatio(quality.pixelRatio);
     this.renderer.setSize(canvas.clientWidth || 1, canvas.clientHeight || 1, false);
     this.renderer.shadowMap.enabled = quality.shadows && settings.shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // The shadow map is NOT re-rendered every frame (see tick):
     // only the player and the car move, so it only re-renders when
     // one of them does. Standing still costs no shadow pass at all.
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = 1.05;
 
     this.camera = new THREE.PerspectiveCamera(
@@ -485,40 +472,7 @@ export class GameEngine {
     const engine = new GameEngine(canvas, quality, settings, cb);
     try {
       engine.lighting = createLighting(engine.scene, quality);
-      // G1.1 — environment map, generated ONCE from the sunset sky
-      // and reused for the whole session. scene.environment lights
-      // every standard/physical material (car paint, glass, rims,
-      // metal) with the same sunset the player sees. It survives
-      // quality rebuilds (only the world handle rebuilds, the scene
-      // persists), costs no draw calls, and is never regenerated
-      // per frame. far=1000: the sky dome sits at radius 600.
-      {
-        const t0 = performance.now();
-        const pmrem = new THREE.PMREMGenerator(engine.renderer);
-        const envRT = pmrem.fromScene(engine.lighting.environmentScene, 0, 0.1, 1000);
-        engine.scene.environment = envRT.texture;
-        engine.scene.environmentIntensity = ENVIRONMENT_INTENSITY;
-        engine.envMapTarget = envRT;
-        engine.envMapMs = performance.now() - t0;
-        pmrem.dispose();
-      }
       engine.worldHandle = buildWorld(engine.scene, quality, cb.onWorldAssets);
-      // G1.2 Stage 1 — one static downtown reflection probe (128²),
-      // baked once at boot from the static city + sky. It runs here,
-      // right after buildWorld, because the scene holds only the
-      // lighting group and the world group at this point: nothing
-      // dynamic exists yet (no player, vehicles, crowd, traffic,
-      // police, markers), so there is nothing to hide from the
-      // capture. The sky PMREM stays as scene.environment for
-      // everything else. On failure the game continues with the sky
-      // env only (probeTarget stays null).
-      try {
-        const baked = bakeCityProbe(engine.renderer, engine.scene, DOWNTOWN_PROBE_POSITION);
-        engine.probeTarget = baked.target;
-        engine.probeMs = baked.ms;
-      } catch (err) {
-        console.warn('[vcs] downtown probe bake failed, continuing with sky env only', err);
-      }
       // The range lives on the scene (not in the world handle), so
       // a quality rebuild never wipes the targets out — but its
       // backstop, rack and sign are solid, so their boxes join the
@@ -605,10 +559,6 @@ export class GameEngine {
         engine.selectedHome().z,
         engine.selectedHome().heading,
       );
-      // G1.2 Stage 1 — the probe goes on the GT's paint + glass
-      // when the GT is the active vehicle (any other selection keeps
-      // the sky env). Re-applied after every vehicle rebuild.
-      engine.applyProbeToActiveVehicle();
       // Pedestrians live on the scene, not in the world handle, so a
       // quality rebuild never wipes the crowd out.
       engine.crowd = createCrowd(engine.scene, capPedestrians(settings.pedestrians, quality.tier));
@@ -630,6 +580,8 @@ export class GameEngine {
       // Missions own their 3D marker on the scene; the definitions
       // are data, the engine only feeds the manager live state.
       engine.missions = createMissionManager(engine.scene);
+      engine.propertyBuildings = createPropertyBuildings(engine.scene);
+      engine.propertyBuildings.sync(engine.missions.getDeeds());
       // The story's tail car (9E): its own MissionVehicle
       // instance, starting 12 m south of the job's sedan on the
       // same northbound lane, so the two cars never overlap.
@@ -806,8 +758,12 @@ export class GameEngine {
 
   async waitForWorldAssets(): Promise<CoastalLoadStatus> {
     const world = this.worldHandle;
-    const [status] = await Promise.all([world.ready, this.vehicle.visualReady, this.player.visualReady, this.police.visualReady]);
-    if (!this.disposed && this.worldHandle === world) this.renderer.shadowMap.needsUpdate = true;
+    const [status] = await Promise.all([
+      world.ready, this.vehicle.visualReady, this.player.visualReady, this.police.visualReady, this.lighting.ready,
+    ]);
+    if (!this.disposed && this.worldHandle === world) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     return status;
   }
 
@@ -818,6 +774,41 @@ export class GameEngine {
 
   exploreNorthHarbor(): void {
     this.spawnExplore(HARBOR_ENTRY, HARBOR_PARKING, 0);
+  }
+
+  propertyListings() {
+    const deeds = this.missions.getDeeds();
+    const now = Date.now();
+    return PROPERTIES.map(site => {
+      const deed = deeds[site.id];
+      const distance = Math.hypot(this.player.position.x - site.entrance.x, this.player.position.z - site.entrance.z);
+      return {
+        ...site, atSite: this.mode === 'walk' && distance <= 9,
+        level: deed?.level ?? -1, due: deed ? rentDue(site, deed, now) : 0,
+        balance: this.missions.getCash(),
+      };
+    });
+  }
+
+  visitProperty(id: string): boolean {
+    const site = PROPERTIES.find(property => property.id === id);
+    if (!site || this.downed || this.mode !== 'walk' || this.wanted.getState().level > 0 ||
+      this.getActiveActivity() !== 'none' || this.sprint.getHudState().status === 'running') return false;
+    this.teleportToCheckpoint({ playerPos: site.entrance, driving: false, vehiclePos: null, heading: Math.PI / 2 });
+    this.prevPlayerPos.copy(this.player.position);
+    this.updateCamera(1);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.reportDriveHud();
+    return true;
+  }
+
+  propertyTransaction(id: string, action: EstateAction): boolean {
+    const site = this.propertyListings().find(property => property.id === id);
+    if (!site?.atSite || !this.missions.transactProperty(site, action)) return false;
+    this.propertyBuildings.sync(this.missions.getDeeds());
+    this.renderer.shadowMap.needsUpdate = true;
+    this.reportDriveHud();
+    return true;
   }
 
   private spawnExplore(entry: { x: number; z: number }, parking: { x: number; z: number; heading: number }, yaw: number): void {
@@ -887,7 +878,8 @@ export class GameEngine {
    * A manual preset change and the auto step-down both go through
    * here, so a downgrade can never leave a High city on a Low tier.
    */
-  applyQualityPreset(tier: QualityTier): void {
+  applyQualityPreset(tier: QualityTier, adaptive = this.adaptiveQuality): void {
+    this.adaptiveQuality = adaptive;
     if (tier === this.quality.tier) return;
     const next = settingsForTier(tier);
     const wasDriving = this.mode === 'drive';
@@ -938,10 +930,6 @@ export class GameEngine {
     this.player = createPlayer(this.scene, playerPos, this.worldHandle.buildings);
     this.vehicle = this.createActiveVehicle(this.scene, vehiclePos.x, vehiclePos.z, vehicleHeading);
     this.vehicle.setSpeed(vehicleSpeed);
-    // G1.2 Stage 1 — the probe texture survives the rebuild (it is
-    // engine-owned), but the vehicle is new, so re-apply it when the
-    // GT is the active vehicle. No re-bake in Stage 1.
-    this.applyProbeToActiveVehicle();
     // The weapon model hung off the old protagonist; hang it off
     // the new one. The outfit is re-applied too — a rebuild used
     // to drop it back to the default hoodie.
@@ -1501,6 +1489,8 @@ export class GameEngine {
       // existing wanted system — never a second one. Respects
       // the player's wanted toggle: off means no police come.
       const def = this.story.getSelectedDef();
+      const requiredCar = def.objectives.find(objective => objective.type === 'enterVehicle')?.vehicleId;
+      if (requiredCar) this.garageSelect(requiredCar);
       if (def.startHeat !== undefined && this.wantedEnabled) {
         this.wanted.setHeat(def.startHeat);
       }
@@ -1843,19 +1833,6 @@ export class GameEngine {
     });
   }
 
-  /**
-   * G1.2 Stage 1 — assign the downtown probe to the active vehicle's
-   * paint + glass, but ONLY when the active vehicle is the Velocity
-   * GT. Any other selection keeps the sky env (its materials are
-   * fresh, so there is nothing to clear). Called after every vehicle
-   * (re)creation: factory, applyQualityPreset, garageSelect. A failed
-   * or skipped bake (probeTarget null) is a silent no-op.
-   */
-  private applyProbeToActiveVehicle(): void {
-    if (!this.probeTarget) return;
-    if (this.vehicle.id !== VELOCITY_GT_ID) return;
-    assignProbeToVehicle(this.vehicle, this.probeTarget.texture);
-  }
 
   /** The garage panel's state (vehicles, ownership, cash). */
   getGarageState(): GarageUiState {
@@ -1893,9 +1870,6 @@ export class GameEngine {
     const home = spec.home;
     this.vehicle.dispose();
     this.vehicle = this.createActiveVehicle(this.scene, home.x, home.z, home.heading);
-    // G1.2 Stage 1 — assign the probe when the newly selected vehicle
-    // is the GT; any other selection keeps the sky env.
-    this.applyProbeToActiveVehicle();
     this.nearVehicle = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.reportDriveHud();
@@ -2597,7 +2571,6 @@ export class GameEngine {
       this.cb.onDowned?.(true);
     }
     this.worldHandle.update(dt);
-    this.lighting?.update(dt);
     this.updateCamera(dt);
     // Shadow pass only when a moving caster moved: the player and
     // the car are the only dynamic casters, everything else is
@@ -2605,7 +2578,7 @@ export class GameEngine {
     // was pure waste whenever the player stood still.
     if (this.quality.shadows) {
       const anchor = this.mode === 'drive' ? this.vehicle.position : this.player.position;
-      if (anchor.distanceToSquared(this.lastShadowAnchor) > 0.36) {
+      if (this.lighting.followShadowAnchor(anchor) || anchor.distanceToSquared(this.lastShadowAnchor) > 0.36) {
         this.renderer.shadowMap.needsUpdate = true;
         this.lastShadowAnchor.copy(anchor);
       }
@@ -2745,7 +2718,7 @@ export class GameEngine {
     // single hitch can never trigger a cascade. One-way only — the
     // engine never steps back up on its own (that would flap); the
     // player raises the preset in Settings, which applies live.
-    if (avg < 28 && now - this.lastDowngradeAt > 15000) {
+    if (this.adaptiveQuality && avg < 28 && now - this.lastDowngradeAt > 15000) {
       const next = stepDown(this.quality.tier);
       if (next) {
         this.lastDowngradeAt = now;
@@ -2842,6 +2815,7 @@ export class GameEngine {
     this.traffic?.dispose();
     this.police?.dispose();
     this.missions?.dispose();
+    this.propertyBuildings?.dispose();
     this.dialogue?.dispose();
     this.cinematic?.dispose();
     this.collectibles?.dispose();
@@ -2853,18 +2827,6 @@ export class GameEngine {
     this.contracts?.dispose();
     this.worldHandle?.dispose();
     this.lighting?.dispose();
-    if (this.envMapTarget) {
-      this.scene.environment = null;
-      this.envMapTarget.dispose();
-      this.envMapTarget = null;
-    }
-    // G1.2 Stage 1 — the downtown probe target. The vehicle holding
-    // the assignment was already disposed above, so nothing live
-    // references this texture anymore.
-    if (this.probeTarget) {
-      this.probeTarget.dispose();
-      this.probeTarget = null;
-    }
     this.scene.clear();
     this.renderer.dispose();
     // Release the GL context so a remount gets a fresh one.

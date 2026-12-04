@@ -7,7 +7,7 @@ export default function LoadingScreen({ progress, status }: LoadingScreenProps) 
   return (
     <div className="loading-screen" role="status" aria-live="polite">
       <div className="loading-sun" aria-hidden="true" />
-      <p className="loading-kicker">Vice City Stories</p>
+      <p className="loading-kicker">Harbor Ledger</p>
       <h1 className="loading-title">Loading the city…</h1>
       <div className="loading-bar" aria-label={`Loading ${Math.round(progress)} percent`}>
         <div className="loading-bar-fill" style={{ width: `${Math.max(2, Math.min(100, progress))}%` }} />

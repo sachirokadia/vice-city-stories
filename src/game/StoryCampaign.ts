@@ -67,6 +67,7 @@ import {
 import { heatForWantedLevel } from './Wanted';
 import {
   STORY_MISSIONS,
+  SUNSET_RUN,
   storyChapterById,
   storyMissionById,
 } from './StoryDefinitions';
@@ -315,9 +316,13 @@ export function createStoryCampaign(
   scene: THREE.Scene,
   deps: StoryCampaignDeps,
 ): StoryCampaignHandle {
-  let progress: StoryProgress = loadStoryProgress();
+  const progress: StoryProgress = loadStoryProgress();
   let def: StoryMissionDef = STORY_MISSIONS[0];
   let state: StoryRuntimeState = 'idle';
+  const nextCampaignMission = () =>
+    STORY_MISSIONS.find(mission =>
+      !progress.missions[mission.id]?.completed && isStoryMissionUnlocked(mission.id, progress),
+    );
   let objectiveIndex = 0;
   let timeLeft = 0;
   let runTime = 0;
@@ -456,7 +461,7 @@ export function createStoryCampaign(
   /** Position the marker at the current objective's target. */
   const placeMarker = (): void => {
     const obj = currentObjective();
-    if (obj && state !== 'complete' && state !== 'failed') {
+    if (obj && (state === 'available' || state === 'active')) {
       marker.group.position.set(obj.target.x, 0, obj.target.z);
       marker.group.visible = true;
     } else {
@@ -606,6 +611,7 @@ export function createStoryCampaign(
     // surviving flag is the ending. A replay can change it.
     if (progress.flags['ending-mara'] === true) progress.ending = 'mara';
     else if (progress.flags['ending-june'] === true) progress.ending = 'june';
+    if (def.id === SUNSET_RUN.id) progress.flags['ending-seen'] = false;
     // Chapter completion + unlock the next chapter.
     const chapter = storyChapterById(def.chapterId);
     if (chapter) {
@@ -720,6 +726,7 @@ export function createStoryCampaign(
     // from an earlier run must not survive it (the boundaries
     // should already have cleared it; this is the backstop).
     progress.checkpoint = null;
+    progress.current = { chapterId: def.chapterId, missionId: def.id };
     saveStoryProgress(progress);
     placeMarker();
   };
@@ -788,8 +795,8 @@ export function createStoryCampaign(
     if (obj && lastCtx) {
       const px = lastCtx.driving ? lastCtx.vehiclePos.x : lastCtx.playerPos.x;
       const pz = lastCtx.driving ? lastCtx.vehiclePos.z : lastCtx.playerPos.z;
-      let tx = obj.target.x;
-      let tz = obj.target.z;
+      let tx = obj.type === 'enterVehicle' ? lastCtx.vehiclePos.x : obj.target.x;
+      let tz = obj.type === 'enterVehicle' ? lastCtx.vehiclePos.z : obj.target.z;
       if (obj.type === 'follow') {
         const car = deps.followVehicle.getState();
         tx = car.x;
@@ -881,10 +888,7 @@ export function createStoryCampaign(
           : nearDialogue && obj
             ? obj.text
             : null,
-      marker:
-        state === 'available' || state === 'active'
-          ? { x: def.startMarker.x, z: def.startMarker.z }
-          : null,
+      marker: obj ? { x: marker.group.position.x, z: marker.group.position.z } : null,
       hint,
       optional: (def.optional ?? []).map((o) => ({
         id: o.id,
@@ -902,14 +906,45 @@ export function createStoryCampaign(
             : (def.outroCinematicId ?? null)
           : null,
       ending: progress.ending,
+      nextMissionTitle: state === 'complete' ? nextCampaignMission()?.title ?? null : null,
     };
   };
 
-  // The mission the progress points at is the selected one.
-  const initial = progress.current?.missionId
-    ? storyMissionById(progress.current.missionId)
-    : undefined;
-  if (initial) def = initial;
+  const selectMission = (id: string): boolean => {
+    const next = storyMissionById(id);
+    if (!next || state === 'active' || !isStoryMissionUnlocked(id, progress)) return false;
+    def = next;
+    progress.current = { chapterId: def.chapterId, missionId: def.id };
+    progress.checkpoint = null;
+    saveStoryProgress(progress);
+    state = 'available';
+    objectiveIndex = 0;
+    timeLeft = def.timeLimit;
+    flash = null;
+    failedReason = null;
+    collectedIds.clear();
+    defeatedIds.clear();
+    optionalDoneRun.clear();
+    cinematicPlayedRun.clear();
+    enteredObjectiveId = '';
+    checkpoint = null;
+    resetCombatState();
+    deps.followVehicle.reset();
+    deps.followVehicle.setVisible(def.id === 'story-tail-spin');
+    rebuildCollectProps();
+    placeMarker();
+    return true;
+  };
+  const savedMission = progress.checkpoint && progress.checkpoint.missionId === progress.current?.missionId
+    && storyMissionById(progress.checkpoint.missionId);
+  const initial = savedMission || nextCampaignMission() || (!progress.ending ? SUNSET_RUN : null);
+  if (initial) {
+    def = initial;
+    state = 'available';
+  } else {
+    def = SUNSET_RUN;
+    state = progress.flags['ending-seen'] !== true && progress.ending ? 'complete' : 'finished';
+  }
   // The tail car is visible only while 2.1 is selected.
   deps.followVehicle.reset();
   deps.followVehicle.setVisible(def.id === 'story-tail-spin');
@@ -919,22 +954,9 @@ export function createStoryCampaign(
   return {
     update(dt: number, ctx: StoryContext): void {
       lastCtx = ctx;
-      // Discovery: walking within range of the start marker
-      // makes the mission available (the story marker is the
-      // teal one; the job marker is a separate, yellow one).
-      if (state === 'idle') {
-        const dist = Math.hypot(
-          ctx.playerPos.x - def.startMarker.x,
-          ctx.playerPos.z - def.startMarker.z,
-        );
-        if (
-          dist <= def.discoveryRadius &&
-          isStoryMissionUnlocked(def.id, progress)
-        ) {
-          state = 'available';
-          objectiveIndex = 0;
-          placeMarker();
-        }
+      const target = currentObjective();
+      if (state === 'active' && target?.type === 'enterVehicle') {
+        marker.group.position.set(ctx.vehiclePos.x, 0, ctx.vehiclePos.z);
       }
 
       // In the available state, a 'reach' first objective
@@ -1235,7 +1257,7 @@ export function createStoryCampaign(
      * restored objective is never an accept dialogue.
      */
     restoreSavedCheckpoint(): boolean {
-      if (state !== 'idle') return false;
+      if (state !== 'available' || objectiveIndex !== 0) return false;
       const snap = progress.checkpoint;
       if (!snap) return false;
       const failClosed = (): boolean => {
@@ -1301,12 +1323,11 @@ export function createStoryCampaign(
 
     continueAfterComplete(): void {
       if (state !== 'complete') return;
-      state = 'available';
-      objectiveIndex = 0;
-      timeLeft = def.timeLimit;
-      enteredObjectiveId = '';
-      cinematicPlayedRun.clear();
-      // WS7: leaving the complete screen ends the run.
+      if (def.id === SUNSET_RUN.id) progress.flags['ending-seen'] = true;
+      const next = nextCampaignMission();
+      if (next && selectMission(next.id)) return;
+      state = 'finished';
+      progress.current = null;
       progress.checkpoint = null;
       saveStoryProgress(progress);
       placeMarker();
@@ -1336,35 +1357,7 @@ export function createStoryCampaign(
 
     getSelectedDef: () => def,
 
-    selectMission(id: string): boolean {
-      const next = storyMissionById(id);
-      if (!next) return false;
-      if (state === 'active') return false;
-      if (!isStoryMissionUnlocked(id, progress)) return false;
-      def = next;
-      progress.current = { chapterId: def.chapterId, missionId: def.id };
-      // WS7: picking another mission ends any run — its
-      // persisted checkpoint goes with it.
-      progress.checkpoint = null;
-      saveStoryProgress(progress);
-      state = 'idle';
-      objectiveIndex = 0;
-      timeLeft = def.timeLimit;
-      flash = null;
-      failedReason = null;
-      collectedIds.clear();
-      defeatedIds.clear();
-      optionalDoneRun.clear();
-      cinematicPlayedRun.clear();
-      enteredObjectiveId = '';
-      checkpoint = null;
-      resetCombatState();
-      deps.followVehicle.reset();
-      deps.followVehicle.setVisible(def.id === 'story-tail-spin');
-      rebuildCollectProps();
-      placeMarker();
-      return true;
-    },
+    selectMission,
 
     getBoardState: () =>
       buildStoryBoardState(

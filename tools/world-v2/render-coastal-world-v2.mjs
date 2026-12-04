@@ -9,6 +9,15 @@ const reference=vehicleId==='velocity-gt'&&process.argv.includes('--reference-v1
 if(vehicleId&&!vehicle)throw Error('Unknown vehicle '+vehicleId);
 globalThis.self=globalThis;globalThis.ProgressEvent=class{constructor(t,p){Object.assign(this,p)}};globalThis.createImageBitmap=async b=>{const im=await loadImage(Buffer.from(await b.arrayBuffer())),c=createCanvas(im.width,im.height);c.getContext('2d').drawImage(im,0,0);return c;};
 const cityView = process.argv.find(arg => arg.startsWith('--city='))?.slice(7);
+const daylight = cityView?.startsWith('daylight');
+let skyImage;
+if (daylight) {
+  const panorama = await loadImage(out + '/surfaces/daylight.webp');
+  const canvas = createCanvas(panorama.width, panorama.height);
+  const context = canvas.getContext('2d');
+  context.drawImage(panorama, 0, 0);
+  skyImage = context.getImageData(0, 0, panorama.width, panorama.height);
+}
 let root;
 if (cityView) {
   const { loadRuntimeWorld } = await import('./load-runtime-world.mjs');
@@ -25,6 +34,10 @@ if (cityView) {
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 256, 32);
   water.material = new T.MeshStandardMaterial({ name: 'Coastal_Water', map: new T.CanvasTexture(strip) });
+  const harborWater = root.getObjectByName('harbor-water');
+  if (harborWater) {
+    harborWater.material = new T.MeshStandardMaterial({ name: 'Coastal_Water', color: '#387281' });
+  }
 } else {
   const model = reference ? 'models/velocity-gt-detailed-v1.glb' : vehicle?.glb ?? 'models/ocean-drive-world-v2.glb';
   const bin = await fs.readFile(out + '/' + model);
@@ -60,13 +73,23 @@ function stageMesh(geometry, material, name, matrix, castsShadow) {
     }
     tex.updateMatrix();
   }
-  const { position, normal, uv } = geometry.attributes;
+  const { position, normal, uv, color } = geometry.attributes;
   const normalMatrix = new T.Matrix3().getNormalMatrix(matrix);
+  const tileMeters = material.userData.surfaceTileMeters;
   const verts = [];
   for (let i = 0; i < position.count; i++) {
     const p = new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(matrix);
     const n = new T.Vector3().fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize();
-    verts.push([p.x, p.y, p.z, n.x, n.y, n.z, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0]);
+    let u = uv ? uv.getX(i) : 0;
+    let v = uv ? uv.getY(i) : 0;
+    if (tileMeters) {
+      const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z);
+      u = (x > Math.max(y, z) ? p.z : p.x) / tileMeters;
+      v = (y > Math.max(x, z) ? -p.z : p.y) / tileMeters;
+    }
+    const vertex = [p.x, p.y, p.z, n.x, n.y, n.z, u, v];
+    if (color && material.vertexColors) vertex.push(color.getX(i), color.getY(i), color.getZ(i));
+    verts.push(vertex);
   }
   const center = new T.Vector3();
   if (material.transparent) {
@@ -98,10 +121,11 @@ root.traverse(m => {
   }
 });
 for(const im of imgs.values()){im.mips=[];let current=im;while(current.width>16&&current.height>2){const w=current.width>>1,h=current.height>>1,data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let ch=0;ch<4;ch++)data[(y*w+x)*4+ch]=(current.data[((y*2)*current.width+x*2)*4+ch]+current.data[((y*2)*current.width+x*2+1)*4+ch]+current.data[((y*2+1)*current.width+x*2)*4+ch]+current.data[((y*2+1)*current.width+x*2+1)*4+ch])/4;current={width:w,height:h,data};im.mips.push(current);}}
-const harborShot = cityView?.startsWith('harbor');
+const harborShot = cityView?.startsWith('harbor') || cityView === 'daylight-harbor';
 const lightTarget = new T.Vector3(0, vehicle ? .8 : 6, harborShot ? -350 : 0);
-const sun=new T.Vector3(-.65,.85,.65).normalize(),light=vehicle?new T.OrthographicCamera(-5.5,5.5,4.5,-4.5,.1,35):cityView?new T.OrthographicCamera(-275,275,275,-275,.1,950):new T.OrthographicCamera(-88,88,65,-65,.1,300);light.position.copy(sun).multiplyScalar(vehicle?14:cityView?490:130).add(lightTarget);light.lookAt(lightTarget);light.updateMatrixWorld();const lvp=new T.Matrix4().multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse),S=cityView?2048:vehicle?2048:3072,shadow=new Float32Array(S*S);shadow.fill(Infinity);
-function project(v,vp,W,H){const e=vp.elements,x=v[0],y=v[1],z=v[2],cx=e[0]*x+e[4]*y+e[8]*z+e[12],cy=e[1]*x+e[5]*y+e[9]*z+e[13],cz=e[2]*x+e[6]*y+e[10]*z+e[14],cw=e[3]*x+e[7]*y+e[11]*z+e[15];return[...v,cx,cy,cz,cw];}
+const sun = daylight ? new T.Vector3(.555, .742, .377).normalize() : new T.Vector3(-.65, .85, .65).normalize();
+const light=vehicle?new T.OrthographicCamera(-5.5,5.5,4.5,-4.5,.1,35):cityView?new T.OrthographicCamera(-275,275,275,-275,.1,950):new T.OrthographicCamera(-88,88,65,-65,.1,300);light.position.copy(sun).multiplyScalar(vehicle?14:cityView?490:130).add(lightTarget);light.lookAt(lightTarget);light.updateMatrixWorld();const lvp=new T.Matrix4().multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse),S=cityView?2048:vehicle?2048:3072,shadow=new Float32Array(S*S);shadow.fill(Infinity);
+function project(v,vp,W,H){const e=vp.elements,x=v[0],y=v[1],z=v[2],cx=e[0]*x+e[4]*y+e[8]*z+e[12],cy=e[1]*x+e[5]*y+e[9]*z+e[13],cz=e[2]*x+e[6]*y+e[10]*z+e[14],cw=e[3]*x+e[7]*y+e[11]*z+e[15];return[...v.slice(0,8),cx,cy,cz,cw,...v.slice(8)];}
 const planes=[[1,0,0,1],[-1,0,0,1],[0,1,0,1],[0,-1,0,1],[0,0,1,1],[0,0,-1,1]];
 function clip(poly){for(const p of planes){const next=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=p[0]*a[8]+p[1]*a[9]+p[2]*a[10]+p[3]*a[11],db=p[0]*b[8]+p[1]*b[9]+p[2]*b[10]+p[3]*b[11];if(da>=0)next.push(a);if((da<0)!==(db<0)){const t=da/(da-db);next.push(a.map((v,j)=>v+(b[j]-v)*t));}}poly=next;if(poly.length<3)return[];}return poly;}
 function screen(v,W,H){const q=1/v[11];return[(v[8]*q*.5+.5)*W,(.5-v[9]*q*.5)*H,v[10]*q,q];}
@@ -114,6 +138,8 @@ function sample(map,u,v){if(!map?.image?.data)return[255,255,255,255];const e=ma
 const lin=Array.from({length:256},(_,i)=>{const v=i/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
 const aces=x=>Math.max(0,Math.min(1,x*(2.51*x+.03)/(x*(2.43*x+.59)+.14))),encode=x=>{x=aces(x);return Math.round(255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055));};
 const cityShots = {
+  daylight: { title: 'Ocean Drive · Coastal daylight', pos: [151, 8, 87], target: [118, 7, 32], fov: 69 },
+  'daylight-harbor': { title: 'North Harbor · Lower Water Street', pos: [102, 4, -238], target: [96, 3, -306], fov: 65 },
   overview: { title: 'Vice City · Entire playable map', pos: [225, 440, 318], target: [1, 0, -6], fov: 53 },
   downtown: { title: 'Downtown · Office towers and street-level entrances', pos: [-5, 3.6, -84], target: [-55, 10, -132], fov: 66 },
   market: { title: 'Market district · Shops and apartments', pos: [47, 2.7, -33], target: [-5, 5, -43], fov: 66 },
@@ -123,10 +149,34 @@ const cityShots = {
   harbor: { title: 'North Harbor · Halifax waterfront layout', pos: [245, 174, -201], target: [52, 2, -351], fov: 52 },
   'harbor-street': { title: 'North Harbor · Lower Water Street', pos: [102, 4.0, -238], target: [96, 3, -306], fov: 65 },
 };
+function fillPhotoSky(pixels, width, height, camera, sky) {
+  const halfHeight = Math.tan(T.MathUtils.degToRad(camera.fov) / 2);
+  const halfWidth = halfHeight * camera.aspect;
+  const basis = camera.matrixWorld.elements;
+  for (let y = 0; y < height; y++) {
+    const sy = (1 - 2 * (y + .5) / height) * halfHeight;
+    for (let x = 0; x < width; x++) {
+      const sx = (2 * (x + .5) / width - 1) * halfWidth;
+      const dx = basis[0] * sx + basis[4] * sy - basis[8];
+      const dy = basis[1] * sx + basis[5] * sy - basis[9];
+      const dz = basis[2] * sx + basis[6] * sy - basis[10];
+      const u = Math.atan2(dz, dx) / (2 * Math.PI) + .5;
+      const v = .5 - Math.asin(dy / Math.hypot(dx, dy, dz)) / Math.PI;
+      const px = Math.min(sky.width - 1, Math.floor(u * sky.width));
+      const py = Math.min(sky.height - 1, Math.floor(v * sky.height));
+      const source = (py * sky.width + px) * 4;
+      const target = (y * width + x) * 4;
+      pixels[target] = sky.data[source];
+      pixels[target + 1] = sky.data[source + 1];
+      pixels[target + 2] = sky.data[source + 2];
+    }
+  }
+}
 if (cityView && !cityShots[cityView]) throw new Error('Unknown city camera: ' + cityView);
 const views = cityView ? [{ id: 'city-' + cityView, ...cityShots[cityView] }] : vehicle?[{id:'car-'+vehicle.id+(reference?'-before':''),title:vehicle.name+(reference?' · Earlier V1 reference':' · Curved-surface fleet'),pos:[4.7,2.65,6.5],target:[0,.7,0],fov:31}]:[{id:'world-v2-overview',title:'Ocean Drive · A coherent coastal block',pos:[69,44,82],target:[1,9,-9],fov:46},{id:'world-v2-street',title:'Street level · Recesses, materials and scale',pos:[-51,2.2,9],target:[-19,7.0,-13],fov:65},{id:'world-v2-facade',title:'Ocean View · Real openings and shallow interiors',pos:[-45,7.1,3],target:[-29,8.5,-10],fov:54}];
 for(const view of views){if(!cityView&&!vehicle&&which!=='all'&&!view.id.includes(which))continue;const W=cityView?1440:1800,H=cityView?900:1125,c=createCanvas(W,H),ctx=c.getContext('2d'),im=ctx.createImageData(W,H),pixels=im.data,depth=new Float32Array(W*H);depth.fill(Infinity);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=y/H,k=(y*W+x)*4;pixels[k]=vehicle?31+17*t:132+70*t;pixels[k+1]=vehicle?43+19*t:161+55*t;pixels[k+2]=vehicle?53+21*t:180+42*t;pixels[k+3]=255;}
  const camera=new T.PerspectiveCamera(view.fov,W/H,cityView==='overview'||cityView==='harbor'?10:.15,cityView?950:500);camera.position.set(...view.pos);camera.lookAt(...view.target);camera.updateMatrixWorld();const vp=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),ordered=meshes.filter(m=>!m.mat.transparent).concat(meshes.filter(m=>m.mat.transparent).sort((a,b)=>b.center.distanceToSquared(camera.position)-a.center.distanceToSquared(camera.position)));
+ if (skyImage) fillPhotoSky(pixels, W, H, camera, skyImage);
  let shaded=0;for(const m of ordered){const mat=m.mat;triangles(m,vp,W,H,(a,b,c)=>{
   if(mat.side===T.FrontSide){const e1=[0,1,2].map(i=>b[i]-a[i]),e2=[0,1,2].map(i=>c[i]-a[i]),face=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];if(face[0]*(camera.position.x-a[0])+face[1]*(camera.position.y-a[1])+face[2]*(camera.position.z-a[2])<=0)return;}
   const aa=screen(a,W,H),bb=screen(b,W,H),cc=screen(c,W,H),du1=b[6]-a[6],dv1=b[7]-a[7],du2=c[6]-a[6],dv2=c[7]-a[7],det=du1*dv2-du2*dv1,iv=Math.abs(det)>1e-9?1/det:0;pixelUV=Math.max(Math.hypot(du1,dv1)/Math.max(1,Math.hypot(bb[0]-aa[0],bb[1]-aa[1])),Math.hypot(du2,dv2)/Math.max(1,Math.hypot(cc[0]-aa[0],cc[1]-aa[1])));
@@ -138,6 +188,9 @@ for(const view of views){if(!cityView&&!vehicle&&which!=='all'&&!view.id.include
    const nl=nx*sun.x+ny*sun.y+nz*sun.z,vis=mat.transparent?1:visibility(wx,wy,wz,nl),direct=Math.max(0,nl)*vis,rough=(mat.roughness??.8)*(mat.roughnessMap?sample(mat.roughnessMap,tu,tv)[1]/255:1),hx=vx+sun.x,hy=vy+sun.y,hz=vz+sun.z,hl=Math.hypot(hx,hy,hz),nh=Math.max(0,(nx*hx+ny*hy+nz*hz)/hl),fres=.04+.96*(1-Math.max(0,nx*vx+ny*vy+nz*vz))**5,spec=nh**(8+180*(1-rough))*vis*(.03+.17*(1-rough)),ambient=.19+.12*(ny*.5+.5),fog=cityView?Math.min(.105,el/2200):Math.min(.22,el/850);
    let rgb=[lin[tex[0]]*mat.color.r*(ambient*.94+direct*1.05)+spec,lin[tex[1]]*mat.color.g*(ambient*1.07+direct*.98)+spec*.96,lin[tex[2]]*mat.color.b*(ambient*1.23+direct*.85)+spec*.89];
    if(cityView&&mat.isMeshBasicMaterial)rgb=[lin[tex[0]]*mat.color.r,lin[tex[1]]*mat.color.g,lin[tex[2]]*mat.color.b];
+   if (a.length > 12) {
+     for (let i = 0; i < 3; i++) rgb[i] *= a[i + 12] * ba + b[i + 12] * bd + c[i + 12] * bc;
+   }
    if(cityView&&mat.emissive)rgb=rgb.map((channel,i)=>channel+[mat.emissive.r,mat.emissive.g,mat.emissive.b][i]*mat.emissiveIntensity);
    if(vehicle&&mat.name!=='Studio_floor'){
     const nv=Math.max(0,nx*vx+ny*vy+nz*vz),rx=2*nv*nx-vx,ry=2*nv*ny-vy,rz=2*nv*nz-vz,metal=mat.metalness??0;

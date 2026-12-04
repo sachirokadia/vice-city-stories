@@ -333,7 +333,7 @@ export const CINE_CHAPTER2_OUTRO: CinematicDef = {
       lookAt: { kind: 'point', pos: [178, 1.5, -30] },
       posEnd: { kind: 'point', pos: [172, 2.0, -26] },
       lookAtEnd: { kind: 'point', pos: [178, 1.5, -30] },
-      narration: 'Vera set you up, Kai. The package was never the job. You were.',
+      narration: 'Vera set you up, Mira. The package was never the job. You were.',
     },
     {
       id: 'pull-back',
@@ -457,7 +457,7 @@ export const CINE_CRANES_NEST: CinematicDef = {
 
 export const CINE_SUNSET_RUN: CinematicDef = {
   id: 'cine-sunset-run',
-  title: 'SUNSET RUN',
+  title: 'THE LAST RUN',
   chapter: 'Chapter 3',
   stage: [{ characterId: 'mara', pos: [68, 6], heading: -Math.PI / 2 }],
   shots: [
@@ -500,7 +500,7 @@ export const CINE_SUNSET_RUN: CinematicDef = {
  * reaches Silas at 5.4 m, inside the radius. */
 export const CINE_FINALE: CinematicDef = {
   id: 'cine-finale',
-  title: 'SUNSET RUN',
+  title: 'THE LAST RUN',
   chapter: 'Chapter 3',
   stage: [{ characterId: 'silas', pos: [2, -160], heading: Math.PI }],
   shots: [
@@ -586,7 +586,7 @@ export const CINE_ENDING_MARA: CinematicDef = {
       lookAt: { kind: 'point', pos: [0, 2, -165] },
       posEnd: { kind: 'point', pos: [0, 10, -90] },
       lookAtEnd: { kind: 'point', pos: [0, 2, -165] },
-      narration: 'Kai Reyes walks home. The ledger is gone. The debt is not.',
+      narration: 'Mira walks away from the crews. For the first time, nobody is waiting on her next delivery.',
     },
   ],
 };
@@ -624,7 +624,7 @@ export const CINE_ENDING_JUNE: CinematicDef = {
       lookAt: { kind: 'point', pos: [0, 2, -165] },
       posEnd: { kind: 'point', pos: [0, 10, -90] },
       lookAtEnd: { kind: 'point', pos: [0, 2, -165] },
-      narration: 'Kai Reyes walks home. The ledger is out. The story is not.',
+      narration: 'By morning the port calls an inquiry. Mira leaves the courier keys on Mara’s desk and walks home.',
     },
   ],
 };

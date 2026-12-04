@@ -190,6 +190,7 @@ export function drawCityBase(
 /** Marker tones for the full map (the three base landmarks are already
  *  drawn by drawCityBase; these are the markers drawn on top). */
 export type MapMarkerTone =
+  | 'property'
   | 'range'
   | 'sprint'
   | 'coin'
@@ -225,6 +226,18 @@ export function drawMapMarker(
       ctx.fillStyle = '#ff4d3d';
       ctx.beginPath();
       ctx.arc(p.u, p.v, 4 * k, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'property': {
+      ctx.fillStyle = '#e4ad88';
+      ctx.beginPath();
+      ctx.moveTo(p.u, p.v - 5 * k);
+      ctx.lineTo(p.u + 4 * k, p.v - k);
+      ctx.lineTo(p.u + 4 * k, p.v + 4 * k);
+      ctx.lineTo(p.u - 4 * k, p.v + 4 * k);
+      ctx.lineTo(p.u - 4 * k, p.v - k);
+      ctx.closePath();
       ctx.fill();
       break;
     }

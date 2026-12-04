@@ -28,6 +28,7 @@ import {
   crowdRandom,
 } from './PedestrianPaths';
 import type { PedestrianGraph } from './PedestrianPaths';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GeometryBatch, composeMatrix } from './Merge';
 
 export type PedestrianChoice = 'off' | 'few' | 'normal' | 'busy';
@@ -214,13 +215,22 @@ export function createCrowd(scene: THREE.Scene, choice: PedestrianChoice): Crowd
   const darkMat = track(new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.5 }));
 
   // Geometries with the pivot baked in (limbs hang down from it).
-  const headGeo = track(new THREE.SphereGeometry(0.13, 12, 10));
+  const headBatch = new GeometryBatch();
+  const facialProfile = [
+    [-.148, .035], [-.125, .073], [-.09, .094], [-.04, .113],
+    [.015, .122], [.065, .119], [.104, .093], [.134, .049], [.142, .004],
+  ].map(([height, radius]) => new THREE.Vector2(radius, height));
+  headBatch.add(track(new THREE.LatheGeometry(facialProfile, 20)), composeMatrix(0, 0, 0, 0, 1, 1, 1.04));
+  const feature = track(new THREE.SphereGeometry(1, 12, 8));
+  headBatch.add(feature, composeMatrix(0, -.012, .119, 0, .021, .036, .032));
+  for (const side of [-1, 1]) headBatch.add(feature, composeMatrix(side * .119, -.005, -.004, 0, .018, .034, .02));
+  const headGeo = track(headBatch.build()!);
   const hairShortGeo = track(new THREE.SphereGeometry(0.135, 10, 8));
   hairShortGeo.scale(1.02, 0.8, 1.02);
   hairShortGeo.translate(0, 0.05, -0.015);
   const hairLongBatch = new GeometryBatch();
-  hairLongBatch.add(track(new THREE.SphereGeometry(0.135, 10, 8)), composeMatrix(0, 0.05, -0.015, 0, 1.02, 0.8, 1.02));
-  hairLongBatch.add(track(new THREE.BoxGeometry(0.2, 0.32, 0.07)), composeMatrix(0, -0.08, -0.1, 0, 1, 1, 1));
+  hairLongBatch.add(track(new THREE.SphereGeometry(0.135, 10, 8).toNonIndexed()), composeMatrix(0, 0.05, -0.015, 0, 1.02, 0.8, 1.02));
+  hairLongBatch.add(track(new RoundedBoxGeometry(.22,.32,.085,2,.04)), composeMatrix(0, -0.08, -0.1, 0, 1, 1, 1));
   const hairLongGeo = track(hairLongBatch.build()!);
   const hairBunBatch = new GeometryBatch();
   hairBunBatch.add(track(new THREE.SphereGeometry(0.135, 10, 8)), composeMatrix(0, 0.05, -0.015, 0, 1.02, 0.8, 1.02));
@@ -230,12 +240,12 @@ export function createCrowd(scene: THREE.Scene, choice: PedestrianChoice): Crowd
   capBatch.add(track(new THREE.CylinderGeometry(0.14, 0.15, 0.06, 12)), composeMatrix(0, 0.1, 0, 0, 1, 1, 1));
   capBatch.add(track(new THREE.BoxGeometry(0.16, 0.02, 0.12)), composeMatrix(0, 0.08, 0.14, 0, 1, 1, 1));
   const capGeo = track(capBatch.build()!);
-  const torsoGeo = track(new THREE.BoxGeometry(0.42, 0.55, 0.24));
+  const torsoGeo = track(new THREE.LatheGeometry([[-.27,.165],[-.21,.18],[-.08,.16],[.12,.20],[.20,.205],[.25,.15],[.27,.075]].map(([y,r]) => new THREE.Vector2(r,y)), 16).scale(1,.99,.64));
   const armGeo = track(new THREE.CapsuleGeometry(0.055, 0.2, 4, 8));
   armGeo.translate(0, -0.16, 0);
   const legGeo = track(new THREE.CapsuleGeometry(0.075, 0.3, 4, 8));
   legGeo.translate(0, -0.22, 0);
-  const shoeGeo = track(new THREE.BoxGeometry(0.12, 0.08, 0.28));
+  const shoeGeo = track(new RoundedBoxGeometry(.14,.105,.28,2,.043));
   const skirtGeo = track(new THREE.CylinderGeometry(0.19, 0.27, 0.45, 10));
   const faceBatch = new GeometryBatch();
   const eyeGeo = track(new THREE.SphereGeometry(0.018, 8, 6));

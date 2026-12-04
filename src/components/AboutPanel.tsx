@@ -14,29 +14,24 @@ export default function AboutPanel({ onClose }: AboutPanelProps) {
       onClose={onClose}
     >
       <p>
-        <strong>Vice City Stories</strong> is set in a fictional coastal city where the sun is
-        always setting over the bay and the neon never quite turns off. Walk the avenues, look up
-        at the Beacon Tower, and make the streets yours.
+        Guide courier <strong>Mira Reyes</strong> through a fictional coastal city, from
+        the beachfront avenues to the working docks of North Harbor.
       </p>
       <p>
-        <strong>The story:</strong> a three-chapter campaign — ten missions across two crews,
-        with two endings. Courier jobs, dockside trouble, a tower run at sunset, and a final
-        job that decides who the city belongs to.
+        Ten missions take Mira from her first delivery to a decision about who gets to see the
+        ledger. Progress saves as you finish missions and pass checkpoints.
       </p>
       <p>
-        <strong>The city:</strong> five job missions and combat contracts, four drivable cars
-        with a garage for paint and upgrades, a police wanted system, weapons and the Sunset
-        Range, ten hidden Sunset Coins, the Sunset Sprint, the Sunset Mart, and four outfits.
+        Explore between missions or after the ending. The city has side jobs, a garage,
+        collectibles and the Sunset Sprint.
       </p>
       <p>
-        <strong>How to play:</strong> WASD or arrow keys to move, mouse drag to look, scroll to
+        Use WASD or arrow keys to move, mouse drag to look, scroll to
         zoom, Shift to sprint. On touch screens, use the left joystick and drag the right side
         of the screen to look around.
       </p>
       <p className="vc-about-meta">
-        Built with React, TypeScript, Vite and Three.js.
-        <br />
-        An original work. Not affiliated with, or a copy of, any existing game.
+        This game runs in your browser.
       </p>
       <VcButton variant="primary" onClick={onClose} className="vc-about-back">
         Back

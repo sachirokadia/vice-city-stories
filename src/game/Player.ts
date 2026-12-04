@@ -21,6 +21,7 @@ import { DEFAULT_OUTFIT_ID } from './Outfits';
 import { installDetailedCharacter } from './DetailedCharacter';
 import { polygonPush } from './FootprintCollision';
 import { HARBOR_BOUNDS } from './HarborLayout';
+import { storyCharacter } from './StoryCharacters';
 
 export interface PlayerHandle {
   visualReady: Promise<void>;
@@ -43,6 +44,22 @@ const SPRINT_SPEED = 10.5;
 const PLAYER_RADIUS = 0.6;
 const WORLD_BOUND = 195;
 
+export function createMiraCharacter(track: <T extends { dispose: () => void }>(resource: T) => T) {
+  const { group, rig, mats, parts } = createCharacter(track, storyCharacter('mira').design);
+  const detailed = installDetailedCharacter(group, rig, 'mira');
+  return {
+    group,
+    rig,
+    detailed,
+    applyOutfit(outfit: OutfitDef) {
+      applyOutfit(mats, parts, outfit);
+      detailed.setClothingColors(outfit.id === DEFAULT_OUTFIT_ID
+        ? undefined
+        : { jacket: outfit.jacket, trousers: outfit.thigh, shoes: outfit.shoe });
+    },
+  };
+}
+
 export function createPlayer(
   scene: THREE.Scene,
   spawn: THREE.Vector3,
@@ -54,9 +71,8 @@ export function createPlayer(
     disposables.push(r);
     return r;
   };
-  const { group, rig, mats, parts } = createCharacter(track);
+  const { group, rig, detailed, applyOutfit: dress } = createMiraCharacter(track);
   const animation = new CharacterAnimation(rig);
-  const detailed = installDetailedCharacter(group, rig, 'kai');
 
   scene.add(group);
 
@@ -123,12 +139,7 @@ export function createPlayer(
       group.rotation.x = next ? -Math.PI / 2 : 0;
       if (!next) currentSpeed = 0;
     },
-    applyOutfit: (outfit: OutfitDef) => {
-      detailed.setEnabled(outfit.id === DEFAULT_OUTFIT_ID);
-      applyOutfit(mats, parts, outfit);
-      // Alternate purchased outfits retain their original geometry and print support.
-      detailed.setEnabled(outfit.id === DEFAULT_OUTFIT_ID);
-    },
+    applyOutfit: dress,
     update: (dt: number, cameraYaw: number, input: InputState) => {
       // Downed: flat on the ground, input ignored, no pose.
       if (downed) {

@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { buildLaneGraph, randomRingLaneNode, trafficRandom } from './TrafficPaths';
 import type { LaneGraph } from './TrafficPaths';
 import type { SignalState } from './Roads';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GeometryBatch, composeMatrix } from './Merge';
 
 export type TrafficChoice = 'off' | 'low' | 'medium' | 'high';
@@ -237,12 +238,12 @@ export function createTraffic(
   // --- Body geometry per category: one merged mesh, vertex colours
   // carry paint (white, tinted by the instance colour), glass and
   // trim. Forward is +Z, matching the player's car convention.
-  const unitBox = track(new THREE.BoxGeometry(1, 1, 1));
+
   const bodyMat = track(
-    // Near-zero metalness: with no environment map, metalness turns
-    // paint black on the shadow side at sunset. The protagonist's
-    // NPCs use the same dielectric paint and read clearly.
-    new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.55, metalness: 0.05 }),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, vertexColors: true, roughness: .36, metalness: .12,
+      clearcoat: .74, clearcoatRoughness: .19, envMapIntensity: 1.1,
+    }),
   );
   const addColoredBox = (
     batch: GeometryBatch,
@@ -253,8 +254,18 @@ export function createTraffic(
     y: number,
     z: number,
     hex: number,
+    windshield = false,
   ): void => {
-    const g = unitBox.clone();
+    const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * .24);
+    if (windshield) {
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const rise = pos.getY(i) / h + .5;
+        pos.setX(i, pos.getX(i) * (1 - .17 * rise));
+        pos.setZ(i, pos.getZ(i) * (1 - .36 * rise) - .07 * rise);
+      }
+      g.computeVertexNormals();
+    }
     const count = g.attributes.position.count;
     const colors = new Float32Array(count * 3);
     const c = new THREE.Color(hex);
@@ -264,7 +275,7 @@ export function createTraffic(
       colors[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    batch.add(g, composeMatrix(x, y, z, 0, w, h, d));
+    batch.add(g, composeMatrix(x, y, z, 0, 1, 1, 1));
     g.dispose();
   };
   const bodyMeshes: THREE.InstancedMesh[] = [];
@@ -272,7 +283,12 @@ export function createTraffic(
     const batch = new GeometryBatch();
     addColoredBox(batch, spec.width, spec.bodyH, spec.length, 0, spec.bodyY, 0, PAINT);
     if (spec.cabinL > 0) {
-      addColoredBox(batch, spec.cabinW, spec.cabinH, spec.cabinL, 0, spec.cabinY, spec.cabinZ, GLASS);
+      addColoredBox(batch, spec.cabinW, spec.cabinH, spec.cabinL, 0, spec.cabinY, spec.cabinZ, GLASS, true);
+      addColoredBox(batch, spec.cabinW * .82, .065, spec.cabinL * .63,
+        0, spec.cabinY + spec.cabinH * .49, spec.cabinZ - .07, PAINT);
+      for (const side of [-1, 1]) {
+        addColoredBox(batch, .15, .095, .21, side * spec.width * .51, spec.cabinY - .10, spec.cabinL * .29, PAINT);
+      }
     }
     for (const [w, h, d, x, y, z, hex] of spec.extras) {
       addColoredBox(batch, w, h, d, x, y, z, hex);

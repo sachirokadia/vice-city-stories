@@ -36,8 +36,10 @@ import {
   saveMissionProgress,
   isMissionUnlocked,
   buildBoardState,
-  loadCashBalance,
+
 } from './MissionProgress';
+import { ACCOUNT_KEY, loadAccount, propertyDeal } from './PropertyMarket';
+import type { Portfolio, PropertyListing, EstateAction } from './PropertyMarket';
 import type { MissionProgress } from './MissionProgress';
 import { createMissionVehicle } from './MissionVehicle';
 import type { MissionVehicleHandle } from './MissionVehicle';
@@ -103,6 +105,8 @@ export interface MissionManagerHandle {
   getBoardState: () => MissionBoardState;
   /** The shared cash balance (the garage spends from this too). */
   getCash: () => number;
+  getDeeds: () => Portfolio;
+  transactProperty: (listing: PropertyListing, action: EstateAction) => boolean;
   /**
    * Spend cash (garage purchases / upgrades). Returns false and
    * spends nothing when the balance is short — the manager's
@@ -122,7 +126,7 @@ export interface MissionManagerHandle {
   dispose: () => void;
 }
 
-const CASH_KEY = 'vice-city-stories.cash.v1';
+
 const MARKER_YELLOW = 0xffd23e;
 const TAIL_MISSION_ID = 'dont-lose-them';
 
@@ -143,7 +147,8 @@ export function createMissionManager(scene: THREE.Scene): MissionManagerHandle {
   let blocked = false;
   let objectiveIndex = 0;
   let timeLeft = 0;
-  let cash = loadCashBalance();
+  const account = loadAccount();
+  let cash = account.cash;
   let flash: { text: string; at: number } | null = null;
   let flashAt = -10;
   let time = 0;
@@ -209,7 +214,7 @@ export function createMissionManager(scene: THREE.Scene): MissionManagerHandle {
 
   const saveCash = (): void => {
     try {
-      window.localStorage.setItem(CASH_KEY, String(cash));
+      window.localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ cash, deeds: account.deeds }));
     } catch {
       /* storage unavailable — cash still works for the session */
     }
@@ -554,6 +559,15 @@ export function createMissionManager(scene: THREE.Scene): MissionManagerHandle {
     getBoardState: () =>
       buildBoardState(progress, cash, state === 'active' ? def.id : null),
     getCash: () => cash,
+    getDeeds: () => account.deeds,
+    transactProperty(listing, action) {
+      const result = propertyDeal(listing, account.deeds[listing.id], action, cash, Date.now());
+      if (!result) return false;
+      account.deeds[listing.id] = result.deed;
+      cash = result.cash;
+      saveCash();
+      return true;
+    },
     addCash: (amount: number) => {
       if (!Number.isFinite(amount) || amount <= 0) return;
       cash += amount;

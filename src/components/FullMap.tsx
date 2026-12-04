@@ -24,7 +24,7 @@ import { COLLECTIBLE_DEFS } from '../game/Collectibles';
 import { RANGE_RACK } from '../game/Range';
 import { SPRINT_START } from '../game/Sprint';
 import { MISSION_DEFS } from '../game/MissionDefinitions';
-import { STORY_MISSIONS } from '../game/StoryDefinitions';
+import type { StoryHudState } from '../game/StoryTypes';
 import { HARBOR_ENTRY } from '../game/HarborLayout';
 import harborDataUrl from '../game/halifax-layout.json?url';
 import {
@@ -43,6 +43,7 @@ const ZOOM_MAX = 1.14;
 const ZOOM_STEP = 0.04;
 
 type LocationKind =
+  | 'property'
   | 'tower'
   | 'harbor'
   | 'garage'
@@ -67,6 +68,7 @@ interface MapLocation {
 }
 
 const KIND_DOT: Record<LocationKind, string> = {
+  property: 'legend-dot--property',
   tower: 'legend-dot--tower',
   harbor: 'legend-dot--store',
   garage: 'legend-dot--garage',
@@ -80,10 +82,11 @@ const KIND_DOT: Record<LocationKind, string> = {
 
 interface FullMapProps {
   engineRef: RefObject<GameEngine | null>;
+  campaign: StoryHudState | null;
   onBack: () => void;
 }
 
-export default function FullMap({ engineRef, onBack }: FullMapProps) {
+export default function FullMap({ engineRef, campaign, onBack }: FullMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -150,6 +153,11 @@ export default function FullMap({ engineRef, onBack }: FullMapProps) {
     ];
     if (engine) {
       try {
+        for (const site of engine.propertyListings()) {
+          list.push({ id: site.id, name: site.name, kind: 'property', ...site.entrance,
+            tone: 'property', detail: site.level >= 0 ? 'Owned by Mira Reyes' :
+              site.price ? `For sale · $${site.price.toLocaleString()}` : 'Family property · Free deed' });
+        }
         const collected = engine.getCollectibleState();
         for (const def of COLLECTIBLE_DEFS) {
           const found = collected.items.find((i) => i.id === def.id)?.found ?? false;
@@ -164,23 +172,16 @@ export default function FullMap({ engineRef, onBack }: FullMapProps) {
             tone: found ? 'coin-found' : 'coin',
           });
         }
-        const storyBoard = engine.getStoryBoard();
-        const storyEntries = storyBoard.chapters.flatMap((c) => c.entries);
-        const storyEntry =
-          storyEntries.find((e) => e.active) ?? storyEntries.find((e) => e.selected) ?? null;
-        if (storyEntry) {
-          const def = STORY_MISSIONS.find((m) => m.id === storyEntry.id);
-          if (def) {
-            list.push({
-              id: `mission-story-${def.id}`,
-              name: def.title,
-              kind: 'mission-story',
-              x: def.startMarker.x,
-              z: def.startMarker.z,
-              detail: `Story mission — ${def.giver}.`,
-              tone: 'mission-story',
-            });
-          }
+        if (campaign?.marker) {
+          list.push({
+            id: `mission-story-${campaign.missionId}`,
+            name: campaign.title,
+            kind: 'mission-story',
+            x: campaign.marker.x,
+            z: campaign.marker.z,
+            detail: campaign.objectiveText,
+            tone: 'mission-story',
+          });
         }
         const missionBoard = engine.getMissionBoard();
         const jobEntry =
@@ -206,7 +207,7 @@ export default function FullMap({ engineRef, onBack }: FullMapProps) {
       }
     }
     return list;
-  }, [engineRef]);
+  }, [campaign, engineRef]);
 
   const selected = locations.find((l) => l.id === selectedId) ?? null;
   const coinsFound = locations.filter((l) => l.kind === 'coin' && l.found).length;
@@ -302,7 +303,7 @@ export default function FullMap({ engineRef, onBack }: FullMapProps) {
         <div className="map-screen__top">
           <div>
             <p className="eyebrow">WORLD OVERVIEW</p>
-            <h2 className="map-title">VICE CITY</h2>
+            <h2 className="map-title">HARBOR CITY</h2>
             <p className="map-subtitle">
               {locations.length} locations · {coinsFound} of {coinsTotal} coins found · north is up
             </p>
@@ -380,9 +381,10 @@ export default function FullMap({ engineRef, onBack }: FullMapProps) {
               {(
                 [
                   ['player', 'Player'],
-                  ['mission-story', 'Story mission'],
+                  ['mission-story', 'Campaign objective'],
                   ['mission-job', 'Job'],
                   ['garage', 'Garage'],
+                  ['property', 'Property'],
                   ['store', 'Mart'],
                   ['range', 'Range'],
                   ['sprint', 'Sprint'],

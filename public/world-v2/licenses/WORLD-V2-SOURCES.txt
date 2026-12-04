@@ -11,3 +11,7 @@ The parked Velocity GT is the project's preserved V1 vehicle, authored in the ea
 Research sources are linked in research-world.html. Papers and documentation are not redistributed; notes are original paraphrases.
 Three.js / loader / exporter: MIT; @napi-rs/canvas: MIT. Their existing package licenses apply.
 The playable city uses 512 px JPEG derivatives of Poly Haven asphalt_02 and pavement_02.
+The daytime material set uses WebP derivatives of the five Poly Haven surface sets above.
+Daylight panorama and reflection textures are WebP derivatives of Kloofendal 48d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest, Poly Haven, CC0.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+Mira Reyes uses the same MakeHuman CC0 base and character asset pack as the other detailed characters. See MakeHuman-v3-sources.json and MakeHuman-CC0.txt.

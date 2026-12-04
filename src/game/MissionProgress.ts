@@ -1,20 +1,21 @@
 /**
- * Mission progress — what persists between sessions, separate from
+ * Mission progress â€” what persists between sessions, separate from
  * the cash balance (which has its own key). Kept in this small
  * module with no Three.js dependency so the main menu can read
  * the mission board without starting the engine.
  *
  * Stored shape: { completed: string[], selected: string | null }
  * - completed: ids of missions finished at least once (replayable,
- *   rewards pay again per run — the "once per completion" rule is
+ *   rewards pay again per run â€” the "once per completion" rule is
  *   enforced by the manager's state machine, not by this list).
  * - selected: the mission the world marker belongs to.
  */
+import { loadAccount } from './PropertyMarket';
 import { MISSION_DEFS } from './MissionDefinitions';
 import type { MissionBoardState } from './MissionTypes';
 
 const PROGRESS_KEY = 'vice-city-stories.missions.v1';
-const CASH_KEY = 'vice-city-stories.cash.v1';
+
 
 export interface MissionProgress {
   completed: string[];
@@ -46,19 +47,13 @@ export function saveMissionProgress(progress: MissionProgress): void {
   try {
     window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
   } catch {
-    /* storage unavailable — progress still works for the session */
+    /* storage unavailable â€” progress still works for the session */
   }
 }
 
 /** The virtual cash balance (same key the manager pays into). */
 export function loadCashBalance(): number {
-  try {
-    const raw = window.localStorage.getItem(CASH_KEY);
-    const n = raw === null ? 0 : parseInt(raw, 10);
-    return Number.isFinite(n) && n >= 0 ? n : 0;
-  } catch {
-    return 0;
-  }
+  return loadAccount().cash;
 }
 
 /**

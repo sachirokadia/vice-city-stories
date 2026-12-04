@@ -16,10 +16,8 @@
  *   can never double-advance, even if the key and the button
  *   both fire.
  * - `skip()` jumps to the end node, fires that node's event,
- *   and closes. Skipping never skips the event. A node with
- *   visible choices cannot be skipped (9E): the decision is
- *   the point, and jumping past it would fire the end event
- *   without the player ever choosing.
+ *   and closes for linear conversations. Conversations with
+ *   choices require the player to reach and make the decision.
  * - Every event fires exactly once: a node is entered once per
  *   run, its event fires on entry, and a choice's event (and
  *   its setsFlag) fires when the choice is picked. A second
@@ -115,13 +113,14 @@ export function createDialogue(deps: DialogueDeps): DialogueHandle {
     return all.filter((c) => !c.condition || deps.hasFlag(c.condition));
   };
 
+  const isLinear = (dialogue: DialogueDef): boolean =>
+    dialogue.nodes.every(line => (line.choices?.length ?? 0) === 0);
+
   const buildState = (): DialogueState | null => {
     if (!current || !node) return null;
     const speaker = storyCharacter(node.speaker);
     const choices = visibleChoices(node);
-    const linear = current.nodes.every(
-      (n) => (n.choices?.length ?? 0) === 0,
-    );
+    const linear = isLinear(current);
     return {
       open: true,
       dialogueId: current.id,
@@ -135,7 +134,7 @@ export function createDialogue(deps: DialogueDeps): DialogueHandle {
       // A choice node cannot be skipped (9E): the decision is
       // the point — skipping would fire the end event without
       // the player ever choosing. The panel hides Skip here.
-      canSkip: choices.length === 0,
+      canSkip: linear,
       progress: linear ? { node: visits, total: current.nodes.length } : null,
     };
   };
@@ -253,13 +252,7 @@ export function createDialogue(deps: DialogueDeps): DialogueHandle {
     },
 
     skip(): void {
-      if (!current || tooSoon()) return;
-      // A choice node cannot be skipped (9E): jumping to the
-      // end would fire its event without the player ever
-      // choosing — the finale's ending, Rook's job. The panel
-      // hides Skip here, but the runtime refuses too, so a
-      // keyboard skip cannot bypass a decision either.
-      if (node && visibleChoices(node).length > 0) return;
+      if (!current || tooSoon() || !isLinear(current)) return;
       lastTransitionAt = performance.now();
       // Jump to the end node, fire its event, and close. The
       // event is never skipped, so the mission still continues.

@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { loadGameModule } from './load-runtime-world.mjs';
+
+const { loadAccount, PROPERTIES, propertyDeal, rentDue } = await loadGameModule('PropertyMarket');
+const [apartments, , , marina] = PROPERTIES;
+let stored = '500';
+globalThis.window = { localStorage: { getItem: () => stored } };
+assert.equal(loadAccount().cash, 500);
+const now = 100000;
+const claimed = propertyDeal(marina, undefined, 'buy', 500, now);
+assert.equal(claimed.cash, 500);
+assert.equal(propertyDeal(marina, claimed.deed, 'buy', 500, now), null);
+assert.equal(propertyDeal(apartments, undefined, 'buy', 500, now), null);
+const terrace = propertyDeal(marina, claimed.deed, 'build', 500, now + 60000);
+assert.equal(terrace.deed.level, 1);
+assert.equal(terrace.deed.accrued, marina.rent);
+const payday = now + 120000;
+const collected = propertyDeal(marina, terrace.deed, 'collect', 500, payday);
+assert.equal(collected.cash, 500 + 3 * marina.rent);
+assert.equal(propertyDeal(marina, collected.deed, 'collect', collected.cash, payday), null);
+const studio = propertyDeal(marina, collected.deed, 'build', collected.cash, payday);
+assert.equal(studio.cash, collected.cash - marina.studioCost);
+assert.equal(propertyDeal(marina, studio.deed, 'build', studio.cash, payday), null);
+stored = JSON.stringify({ cash: studio.cash, deeds: { [marina.id]: studio.deed } });
+const restored = loadAccount();
+assert.equal(restored.deeds[marina.id].level, 2);
+assert.equal(rentDue(marina, restored.deeds[marina.id], payday + 60000), 3 * marina.rent);
+console.log('Verified property acquisition, construction, timed rent, duplicate action handling, and save compatibility.');

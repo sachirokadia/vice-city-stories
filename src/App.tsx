@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import LoadingScreen from './components/LoadingScreen';
 import MainMenu from './components/MainMenu';
 import GameCanvas from './components/GameCanvas';
-import { detectQuality } from './game/Quality';
-import type { QualitySettings } from './game/Quality';
 import { loadSettings, saveSettings } from './game/Settings';
 import type { GameSettings } from './game/Settings';
 
@@ -16,10 +14,8 @@ type Phase = 'loading' | 'menu' | 'playing';
  */
 export default function App() {
   const [phase, setPhase] = useState<Phase>('loading');
-  const [startLocation, setStartLocation] = useState<'campaign' | 'ocean-drive' | 'north-harbor'>('campaign');
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('Starting up…');
-  const [quality, setQuality] = useState<QualitySettings | null>(null);
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -38,13 +34,11 @@ export default function App() {
         ext?.loseContext();
         await new Promise((r) => setTimeout(r, 200));
 
-        setStatus('Detecting device performance…');
+        setStatus('Preparing graphics…');
         setProgress(45);
-        const q = detectQuality(loadSettings().quality);
-        if (!cancelled) setQuality(q);
         await new Promise((r) => setTimeout(r, 250));
 
-        setStatus('Warming up the sunset…');
+        setStatus('Preparing the city…');
         setProgress(75);
         await new Promise((r) => setTimeout(r, 300));
 
@@ -65,9 +59,7 @@ export default function App() {
     };
   }, []);
 
-  const play = useCallback(() => { setStartLocation('campaign'); setPhase('playing'); }, []);
-  const exploreCoast = useCallback(() => { setStartLocation('ocean-drive'); setPhase('playing'); }, []);
-  const exploreHarbor = useCallback(() => { setStartLocation('north-harbor'); setPhase('playing'); }, []);
+  const play = useCallback(() => setPhase('playing'), []);
   const toMenu = useCallback(() => setPhase('menu'), []);
   const changeSettings = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -78,7 +70,7 @@ export default function App() {
     if (loadError) {
       return (
         <div className="loading-screen">
-          <p className="loading-kicker">Vice City Stories</p>
+          <p className="loading-kicker">Harbor Ledger</p>
           <h1 className="loading-title">This device can&apos;t run the city yet</h1>
           <p className="loading-note">{loadError}</p>
           <p className="loading-note">
@@ -97,12 +89,9 @@ export default function App() {
   if (phase === 'menu') {
     return (
       <MainMenu
-        quality={quality}
         settings={settings}
         onSettingsChange={changeSettings}
         onPlay={play}
-        onExploreCoast={exploreCoast}
-        onExploreHarbor={exploreHarbor}
       />
     );
   }
@@ -110,7 +99,6 @@ export default function App() {
   return (
     <GameCanvas
       key="game"
-      startLocation={startLocation}
       settings={settings}
       onSettingsChange={changeSettings}
       onExitToMenu={toMenu}

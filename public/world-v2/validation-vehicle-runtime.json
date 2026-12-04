@@ -69,8 +69,8 @@
     },
     {
       "check": "playable-and-story-character-rigs",
-      "kaiGait": true,
-      "outfitFallback": true,
+      "miraGait": true,
+      "detailedOutfits": true,
       "independentSkeletons": true,
       "june": true,
       "lena": true,
